@@ -151,3 +151,14 @@ for slug in sorted({l["slug"] for r in data["leaders"].values() for l in r}):
     except Exception:
         missing.append(slug)
 print("no trainer art:", missing)
+
+# Each region's real gym badges (PokeAPI's numbering), in the order the leaders are fought. Alola has no badges.
+BADGES = {"kanto": range(1, 9), "johto": range(9, 17), "hoenn": range(17, 25), "sinnoh": range(25, 33),
+          "unova": [33, 34, 36, 37, 38, 39, 40, 41], "kalos": range(43, 51),
+          "galar": [51, 52, 53, 54, 56, 57, 59, 60], "paldea": range(70, 78)}
+(ROOT / "assets/badges").mkdir(exist_ok=True)
+for region, ids in BADGES.items():
+    for i, n in enumerate(ids):
+        out = ROOT / f"assets/badges/{region}-{i}.png"
+        if not out.exists():
+            out.write_bytes(fetch(f"https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/badges/{n}.png"))

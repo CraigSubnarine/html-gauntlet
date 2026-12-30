@@ -244,8 +244,8 @@ function revive(run) {
   return true;
 }
 
-function moveUp(run, i) {
-  if (i > 0 && i < run.team.length) [run.team[i - 1], run.team[i]] = [run.team[i], run.team[i - 1]];
+function makeLead(run, i) {
+  if (i > 0 && i < run.team.length) run.team.unshift(...run.team.splice(i, 1));
 }
 
 const evolutionsOf = (dex) => D(dex).fam.filter((f) => D(f).from === dex && !D(f).ban);

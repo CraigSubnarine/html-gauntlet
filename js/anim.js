@@ -60,7 +60,7 @@ async function playBattle(root, b) {
   const teams = [b.mine, b.theirs];
   const hp = teams.map((t) => t.map((m) => ({ hp: m.fainted ? 0 : m.hp })));
   const color = COLORS[b.leader.type] || '#6a5acd';
-  const arena = el(`<div class="arena">
+  const arena = el(`<div class="arena">${gymArt(b.leader.type, b.index)}
     <div class="spot s0"></div><div class="spot s1"></div>
     <div class="hpbox s0" hidden></div><div class="hpbox s1" hidden></div>
     <div class="flash"></div><div class="msg" role="status"></div></div>`);
@@ -197,12 +197,15 @@ async function playBattle(root, b) {
     say(b.won ? `You beat ${b.leader.name}!` : `${b.leader.name} wins.`);
     if (b.won) {
       const [w, h] = [arena.clientWidth / 2, arena.clientHeight * 0.4];
-      const badge = spawn(`<div class="badge" style="--c:${color}">${b.index < 8 ? '★' : '🏆'}</div>`, [w, h]);
+      // The leader's own badge. The Champion gives the trophy; the Elite Four and Alola have no badges, so a medal.
+      const art = b.index === 12 ? 'assets/trophy.svg' : b.index < 8 && run.region !== 'alola' ? `assets/badges/${run.region}-${b.index}.png` : null;
+      const badge = spawn(art ? `<img class="badge art" src="${art}" alt="">` : `<div class="badge" style="--c:${color}">★</div>`, [w, h]);
+      if (art && b.index < 8) say(`You won ${b.leader.name}'s badge!`);
       anim(badge, [{ transform: 'translate(-50%,-50%) scale(0) rotate(-220deg)' }, { transform: 'translate(-50%,-50%) scale(1.35) rotate(10deg)' }, { transform: 'translate(-50%,-50%) scale(1)' }], 600, { fill: 'forwards' });
       burst([w, h], '#ffd23a', 20);
     }
     (b.won ? [523, 659, 784, 1047] : [392, 330, 262]).forEach((f, k) => setTimeout(() => beep(f, 0.22), k * 130));
-    await wait(1100);
+    await wait(1800);
   }
   show = null;
 }
