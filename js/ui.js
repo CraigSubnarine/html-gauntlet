@@ -20,8 +20,20 @@ const overlay = document.getElementById('overlay');
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 const chip = (t) => `<span class="type" style="--c:${COLORS[t]}">${t}</span>`;
 const chips = (dex) => DATA.dex[dex].t.map(chip).join(' ');
-// Right under the team: the eight gym badges, then the Champion Badge as its pieces come in.
-const badgeRow = () => (!run.badges ? '' : `<div class="badges" role="img" aria-label="${run.badges} of 13 wins">${Array.from({ length: 8 }, (_, i) => `<span>${i < run.badges ? `<img src="${badgeArt(leaderOf(run, i), i)}" alt="">` : ''}</span>`).join('')}${puzzle(Math.max(0, run.badges - 8))}</div>`);
+// Right under the team: badges won, then the types of the gyms still to come, then the Champion Badge as its
+// pieces come in. Touching it lists all 13 leaders.
+const badgeRow = () => `<button class="badges" data-act="road" aria-label="${run.badges} of 13 wins. See every leader">${Array.from({ length: 8 }, (_, i) => {
+  const l = leaderOf(run, i);
+  return `<span class="${i === run.badges ? 'next' : ''}">${i < run.badges ? `<img src="${badgeArt(l, i)}" alt="">` : l.type ? typeIcon(l.type) : ''}</span>`;
+}).join('')}${puzzle(Math.max(0, run.badges - 8))}</button>`;
+const typeOf = (l) => (l.type ? chip(l.type) : '<span class="type" style="--c:#6a5acd">mixed</span>');
+function road() {
+  modal(`<h2>${run.mode === 'tvb' ? `Round ${run.round}` : cap(run.region)}: who’s ahead</h2><div class="list">${Array.from({ length: 13 }, (_, i) => {
+    const l = leaderOf(run, i), won = i < run.badges;
+    return `<div class="entry ${i === run.badges ? 'me' : ''} ${won ? 'beaten' : ''}"><i>${won ? '✓' : i + 1}</i><img src="assets/trainers/${l.slug}.png" alt=""><span><b>${l.name}</b><small>${l.title}${run.mode === 'tvb' ? ' · ' + cap(l.region) : ''}${i === run.badges ? ' · next' : ''}</small></span>${typeOf(l)}</div>`;
+  }).join('')}</div><div class="row"><button class="go" data-act="close">Back</button></div>`, 'sheet road');
+  overlay.querySelector('.me')?.scrollIntoView({ block: 'center' });
+}
 const done = (r) => !r || r.status === 'won' || r.status === 'lost';
 const over = () => done(run);
 
@@ -95,7 +107,11 @@ function regions() {
 
 const label = () => (run.mode === 'tvb' ? `Round ${run.round}/9` : (run.mode === 'vs' ? 'VS · ' : '') + cap(run.region));
 const infoButton = '<button data-act="types" aria-label="Type chart" class="chartbtn">i</button>';
-const header = () => `<div class="bar"><span>${label()} · ${run.badges}/13</span><span>🎟 ${run.tokens}</span>${infoButton}<button data-act="pause" aria-label="Pause">${PAUSE_ICON}</button></div>`;
+const nextUp = () => {
+  const l = run.badges < 13 && leaderOf(run, run.badges);
+  return l ? `<small>Next: ${l.name} ${typeOf(l)}</small>` : '';
+};
+const header = () => `<div class="bar"><span>${label()} · ${run.badges}/13${nextUp()}</span><span>🎟 ${run.tokens}</span>${infoButton}<button data-act="pause" aria-label="Pause">${PAUSE_ICON}</button></div>`;
 
 // A team, two to a row. Touching one shows its details. With `act` ('lead' or 'front') it can also be
 // dragged onto another to swap places, and the details offer a move to the front.
@@ -304,6 +320,7 @@ const ACT = {
   menu() { show = null; watching = null; close(); menu(); },
   modes,
   regions,
+  road,
   resume(slot) { if (slot) { run = runs[slot]; save(); } route(); },
   // A type picks it; '@name' says which panel Back returns to.
   types(arg) {

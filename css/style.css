@@ -77,10 +77,11 @@ button.card { flex-direction: column; justify-content: flex-start; gap: 4px; pad
 .mon .info b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .mon small { color: var(--soft); }
 .mon .types { justify-content: flex-start; flex-wrap: nowrap; }
 .mon.out { opacity: .5; } .mon.out img { filter: grayscale(1); }
-.badges { display: grid; grid-template-columns: repeat(9, 1fr); justify-items: center; align-items: center; }
+button.badges { display: grid; grid-template-columns: repeat(9, 1fr); justify-items: center; gap: 0; min-height: 44px; margin: -5px 0; padding: 0; background: none; border: 0; box-shadow: none; }
 .badges span { width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; } .badges span:empty::after { content: ''; width: 16px; height: 16px; border-radius: 50%; border: 2px dashed var(--line); }
+.badges .ticon { width: 18px; height: 18px; opacity: .6; } .badges .next { border: 2px solid var(--gold); border-radius: 50%; } .badges .next .ticon { opacity: 1; }
 .badges img { width: 100%; height: 100%; object-fit: contain; } .badges .puzzle { width: 34px; height: 34px; }
-.fill > .badges { margin-top: 8px; }
+.fill > button.badges { width: 100%; margin-top: 4px; }
 .lose { color: var(--bad); } .win { color: var(--gold); }
 
 /* ---- battle ---- */
@@ -190,7 +191,8 @@ button.mode { justify-content: flex-start; text-align: left; gap: 12px; padding:
 /* ---- type chart ---- */
 .bar .chartbtn { font: italic 800 1.3rem Georgia, serif; }
 .bar .chartbtn { margin-left: auto; margin-right: 8px; } .bar h2 + .chartbtn { margin-right: 0; }
-.bar > span + span { margin: 0 auto; }
+.bar > span:first-child { min-width: 0; line-height: 1.3; } .bar small { display: block; font-size: .78rem; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar > span + span { margin: 0 auto; white-space: nowrap; padding: 0 6px; }
 .ticon { display: inline-block; width: 15px; height: 15px; vertical-align: middle; background: var(--c); mask: var(--i) center / contain no-repeat; -webkit-mask: var(--i) center / contain no-repeat; }
 .pick { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
 .pick button { flex-direction: column; gap: 2px; padding: 4px 0; min-width: 0; min-height: 50px; font-size: .6rem; text-transform: capitalize; border-radius: 10px; background: color-mix(in srgb, var(--c) 45%, var(--panel)); }
@@ -203,3 +205,5 @@ button.mode { justify-content: flex-start; text-align: left; gap: 12px; padding:
 .chart .super { background: #2f8a4c; } .chart .weak { background: #8a3a2f; } .chart .none { background: #08060f; color: var(--soft); }
 .chart .on td { border-top-color: var(--gold); border-bottom-color: var(--gold); }
 .types-box .foot { position: sticky; bottom: 0; padding-top: 8px; background: linear-gradient(transparent, #0b0820 10px); } .foot button { width: 100%; }
+.road .entry { min-height: 52px; padding: 3px 10px; } .road .entry img { width: 44px; height: 44px; object-fit: contain; image-rendering: pixelated; flex: none; }
+.road .entry .type { flex: none; } .road .entry > span.type { display: inline-block; } .road .beaten { opacity: .5; }
