@@ -159,6 +159,45 @@ const { serve } = require('./server');
       assert(await page.evaluate(() => screen.getBoundingClientRect().height === innerHeight - 40), 'raise setting');
       await page.evaluate(() => { settings.lift = 0; applyLift(); });
     },
+    synergy: async ({ page, shot, wide, tap, inView, fits }) => {
+      await page.setViewportSize({ width: 360, height: 640 });
+      await tap('modes'); await fits('50-modes', '[data-act=rules]');
+      await tap('synergy'); await fits('51-syn-regions', '[data-act=modes]');
+      await page.locator('[data-arg=hoenn]').click(); await fits('52-syn-draft', '[data-act=reroll]');
+      assert.strictEqual(await page.evaluate(() => run.mode), 'synergy');
+      await page.evaluate(() => { run.team = [290, 263].map((dex, i) => ({ slot: i, dex, level: 10, hp: 100, fainted: false })); run.nextSlot = 2; run.draft = rollDraft(run, 2); route(); });
+      await fits('53-syn-draft-2'); await page.locator('.synrow').tap(); await page.waitForTimeout(700); await wide('boosts'); await shot('54-boosts'); await tap('close');
+      await page.locator('[data-arg="pick:290"]').click(); await page.waitForTimeout(700); assert.strictEqual(await page.locator('.sheet .boost').count(), 1, 'duo in the details'); await shot('55-syn-details'); await page.locator('.sheet .go').click();
+      // A full team with everything on, against a Bug leader with Swarm.
+      await page.evaluate(() => { run.team = [291, 292, 311, 312, 264, 185].map((dex, i) => ({ slot: i, dex, level: 26, hp: 100, fainted: false })); run.badges = 1; run.region = 'johto'; run.draft = null; run.status = 'ready'; route(); });
+      await fits('56-syn-ready', '[data-act=fight]');
+      assert.strictEqual(await page.locator('.foetag').count(), 1, 'Bugsy has no Swarm');
+      // scrollWidth misses what centring pushes off the left, so measure the chips.
+      const chipsFit = () => page.locator('.synrow').evaluate((e) => { const r = e.getBoundingClientRect(); return [...e.children].every((c) => { const b = c.getBoundingClientRect(); return b.left >= r.left - 1 && b.right <= r.right + 1; }); });
+      assert(await chipsFit(), 'boost row cut off');
+      assert(await page.evaluate(() => { const el = document.querySelector('.synrow'), keep = el.outerHTML; el.className = 'synrow tight'; el.innerHTML = '<span class="on">💞 2/2</span>' + Object.values(TAGS).map((t) => `<span class="on">${t.icon} 3/3</span>`).join('') + '<span>💞 1/2</span>'; const r = el.getBoundingClientRect(), ok = [...el.children].every((c) => { const b = c.getBoundingClientRect(); return b.left >= r.left - 1 && b.right <= r.right + 1; }); el.outerHTML = keep; return ok; }), 'fullest boost row cut off');
+      // Level 100 is the longest line; it has to stay inside its tile.
+      const spill = await page.evaluate(() => [...document.querySelectorAll('.mon')].map((e) => { const s = e.querySelector('small'), keep = s.innerHTML; s.innerHTML = keep.replace(/Lv\d+/, 'Lv100'); const r = document.createRange(); r.selectNodeContents(s); const over = r.getBoundingClientRect().right - e.getBoundingClientRect().right; s.innerHTML = keep; return Math.round(over); }));
+      assert(spill.every((x) => x <= 0), 'tag icons spill: ' + spill);
+      await page.locator('.mon').nth(5).tap(); await page.waitForTimeout(600); await shot('56b-syn-mon'); await tap('close');
+      await page.setViewportSize({ width: 360, height: 740 });
+      await tap('fight'); await page.waitForTimeout(900); await shot('57-syn-intro'); await page.evaluate(() => (show.skip = true)); await page.waitForTimeout(500);
+      // Every new battle effect, played out.
+      await page.evaluate(() => {
+        settings.speed = 2;
+        const mon = (dex, level = 40) => ({ dex, level, hp: 100, fainted: false }), mine = [mon(202), mon(185), mon(20, 5), mon(162)], theirs = [mon(16, 45), mon(143, 60)], s = synergies(mine);
+        const f = simulate(mine.map((m, i) => ({ ...m, syn: s.boosts[i] })), theirs, rngFor('show'));
+        window.kinds = new Set(f.events.map((e) => e.t));
+        playFight('Test', { index: 1, leader: { name: 'Bugsy', title: 'Leader', type: 'bug', slug: 'bugsy' }, badge: null, pvp: true, mine, theirs, won: f.won, events: f.events, syn: { mine: s, theirs: { id: 'swarm' } } });
+      });
+      assert(await page.evaluate(() => kinds.has('counter') && kinds.has('syn')), 'effects not in the test fight');
+      await page.locator('.msg', { hasText: 'sends damage back' }).waitFor({ timeout: 30000 }); await shot('58-counter');
+      await page.locator('.msg', { hasText: 'is stronger' }).waitFor({ timeout: 45000 }); await shot('59-pickup');
+      await page.waitForFunction(() => !show, null, { timeout: 60000 });
+      // The end of a run stays off the normal record and the boards.
+      await page.evaluate(() => { const was = best.badges; run.status = 'lost'; run.badges = 12; record(); save(); window.kept = best.badges === was && best.syn === 12 && !run.week && runs.synergy === run; route(); });
+      assert(await page.evaluate(() => kept), 'Synergy leaked into the normal record'); await fits('60-syn-over', '[data-act=again]');
+    },
     online: async ({ page, shot, wide, tap, inView, dragTouch, fits, skipAll }) => {
       // ---- guest online screens, against the real backend ----
       await page.evaluate(() => menu());

@@ -15,7 +15,7 @@ const seed32 = () => crypto.getRandomValues(new Uint32Array(1))[0];
 // ---- sign-in ----
 let syncedFor = null;
 const mergeBest = (a, b = {}) => ({
-  score: Math.max(a.score || 0, b.score || 0), badges: Math.max(a.badges || 0, b.badges || 0), tvb: Math.max(a.tvb || 0, b.tvb || 0),
+  score: Math.max(a.score || 0, b.score || 0), badges: Math.max(a.badges || 0, b.badges || 0), tvb: Math.max(a.tvb || 0, b.tvb || 0), syn: Math.max(a.syn || 0, b.syn || 0),
   vbest: !!(a.vbest || b.vbest), wins: { ...b.wins, ...a.wins },
 });
 async function onAccount() {
@@ -40,7 +40,7 @@ let published = Promise.resolve();
 const boardOf = (r) => `${r.mode === 'tvb' ? 'tvb' : r.region}-${r.week}`;
 // A finished run goes on the board once. The team rides along in the score's `seed` column.
 function publish(r) {
-  if (!account.user || r.mode === 'vs' || r.posted || !r.week) return;
+  if (!account.user || r.mode === 'vs' || r.mode === 'synergy' || r.posted || !r.week) return;
   r.posted = true;
   published = account.post(scoreOf(r), boardOf(r), r.team.map((m) => m.dex).join('.'));
   // The first full clear of the week takes the throne.

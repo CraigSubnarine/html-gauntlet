@@ -203,7 +203,10 @@ function tvbPool(run) {
 }
 
 function rollDraft(run, slot) {
-  if (run.mode !== 'tvb') return rollRoute(run, slot);
+  if (run.mode !== 'tvb') {
+    const draft = rollRoute(run, slot);
+    return run.mode === 'synergy' ? offerPartners(run, draft) : draft;
+  }
   const pool = tvbPool(run);
   run.used.push('wild');
   return { slot, route: 'Wild Encounter', pool };
@@ -296,21 +299,27 @@ function simulate(mine, theirs, r) {
   const events = [];
   const next = (s) => teams[s].findIndex((m) => !m.fainted);
   const active = [next(0), next(1)];
-  const send = (s) => events.push({ t: 'send', s, i: active[s], hp: Math.floor(teams[s][active[s]].hp) });
+  const carry = [{}, {}]; // Synergy: what the fallen leave for the next one in
+  const send = (s) => {
+    const got = teams[s][active[s]].syn ? pickUp(carry[s], teams[s][active[s]]) : [];
+    events.push({ t: 'send', s, i: active[s], hp: Math.floor(teams[s][active[s]].hp) });
+    for (const id of got) events.push({ t: 'syn', s, id });
+  };
   const faint = (s) => { teams[s][active[s]].fainted = true; teams[s][active[s]].hp = 0; events.push({ t: 'faint', s, i: active[s] }); };
   active.forEach((i, s) => i >= 0 && send(s));
 
   while (active[0] >= 0 && active[1] >= 0) {
     const mons = [teams[0][active[0]], teams[1][active[1]]];
-    const st = mons.map(fightStats);
+    const st = mons.map((m) => boosted(fightStats(m), m));
     const move = [0, 1].map((s) => bestMove(monTypes(mons[s]), monTypes(mons[1 - s])));
-    const first = st[0][5] === st[1][5] ? (r() < 0.5 ? 0 : 1) : st[0][5] > st[1][5] ? 0 : 1;
+    const quick = mons.map((m) => !!m.syn?.first);
+    const first = quick[0] !== quick[1] ? (quick[0] ? 0 : 1) : st[0][5] === st[1][5] ? (r() < 0.5 ? 0 : 1) : st[0][5] > st[1][5] ? 0 : 1;
     for (let round = 0; round < 200 && !mons[0].fainted && !mons[1].fainted; round++) {
-      for (const s of [first, 1 - first]) {
+      for (const s of [first, 1 - first].flatMap((s) => (round && mons[s].syn?.twice ? [s, s] : [s]))) {
         if (mons[0].fainted || mons[1].fainted) break;
         const d = 1 - s, a = st[s], b = st[d];
         const physical = a[1] >= a[3];
-        const { eff, type } = move[s];
+        const { type } = move[s], eff = mons[d].syn?.wonder && move[s].eff <= 1 ? 0 : move[s].eff;
         let dmg = 0;
         if (eff > 0) {
           dmg = Math.max(1, ((((2 * mons[s].level) / 5 + 2) * 60 * (physical ? a[1] : a[3]) / (physical ? b[2] : b[4])) / 50 + 2) * 1.5 * eff * (0.85 + r() * 0.15));
@@ -324,7 +333,11 @@ function simulate(mine, theirs, r) {
         events.push({ t: 'hit', s, type, physical, eff,
           dmg: out ? Math.round(pct) : Math.min(99, Math.round(pct)),
           hp: out ? 0 : Math.max(1, Math.floor(mons[d].hp)) });
-        if (out) faint(d);
+        if (out) { leaveBehind(carry[d], mons[d], st[d][5]); faint(d); } else if (mons[d].syn?.counter && dmg) {
+          mons[s].hp = Math.max(0, mons[s].hp - (dmg * mons[d].syn.counter / a[0]) * 100);
+          events.push({ t: 'counter', s: d, hp: mons[s].hp <= 0 ? 0 : Math.max(1, Math.floor(mons[s].hp)) });
+          if (mons[s].hp <= 0) { leaveBehind(carry[s], mons[s], st[s][5]); faint(s); }
+        }
       }
       for (const s of [0, 1]) {
         const m = mons[s];
@@ -342,13 +355,13 @@ function simulate(mine, theirs, r) {
   }
   const won = active[1] < 0;
   events.push({ t: 'end', won });
-  return { won, events, team: teams[0].map(({ sashed, ...m }) => m) };
+  return { won, events, team: teams[0].map(({ sashed, syn, up, ...m }) => m) };
 }
 
 // ---- the run ----
 const REGION_LIST = Object.keys(GEN);
 
-// opts: { mode: 'classic' | 'tvb' | 'vs', match }
+// opts: { mode: 'classic' | 'synergy' | 'tvb' | 'vs', match }
 function newRun(seed, region, opts = {}) {
   const mode = opts.mode || 'classic';
   region = mode === 'tvb' ? null : region || pickOne(REGION_LIST, rngFor(`${seed}:region`));
@@ -471,7 +484,9 @@ function battle(run) {
   for (const m of run.team) if (!m.fainted) m.level = levelOf(run);
   const mine = run.team.map((m) => ({ ...m }));
   const theirs = opponentTeam(run, index);
-  const result = simulate(run.team, theirs, rngFor(`${run.seed}:fight:${run.round || 1}:${index}`));
+  const syn = run.mode === 'synergy' ? { mine: synergies(run.team), theirs: leaderSynergy(theirs, leader.type) } : null;
+  const armed = (team, side) => (syn ? team.map((m, i) => ({ ...m, syn: syn[side].boosts[i] })) : team);
+  const result = simulate(armed(run.team, 'mine'), armed(theirs, 'theirs'), rngFor(`${run.seed}:fight:${run.round || 1}:${index}`));
   run.team = result.team;
   const evolved = [];
   if (!result.won) run.status = 'lost';
@@ -491,7 +506,7 @@ function battle(run) {
     if (pending.length) { run.pending = pending; run.status = 'evolve'; run.champions = run.badges >= 13 ? theirs : undefined; }
     else afterWin(run, theirs);
   }
-  return { index, leader, badge: badgeArt(leader, index), mine, theirs, won: result.won, events: result.events, evolved };
+  return { index, leader, badge: badgeArt(leader, index), mine, theirs, won: result.won, events: result.events, evolved, syn };
 }
 
 function chooseEvolution(run, to) {

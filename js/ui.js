@@ -4,7 +4,7 @@ const stored = (() => { try { return JSON.parse(localStorage.getItem(SAVE)) || {
 const settings = { sound: true, speed: 1, ...stored.settings };
 // Slots: 'classic', 'tvb' and 'vs:<match>'. `run` is the one being played.
 const runs = stored.runs || (stored.run ? { classic: stored.run } : {});
-const slotOf = (r) => (r.mode === 'vs' ? 'vs:' + r.match : r.mode === 'tvb' ? 'tvb' : 'classic');
+const slotOf = (r) => (r.mode === 'vs' ? 'vs:' + r.match : r.mode);
 // ponytail: runs saved before routes were capped at 16; delete once those are finished
 for (const r of Object.values(runs)) if (r.draft?.pool.length > MAX_OFFERS) r.draft.pool.length = MAX_OFFERS;
 let run = runs[stored.cur || 'classic'] || null;
@@ -94,18 +94,20 @@ function modes() {
   view(`<h2>Choose a mode</h2><div class="fill modes">
     ${mode('regions', 6, 'Region run' + going(runs.classic), '8 gyms, the Elite Four and the Champion. Win all 13 to face the region’s king.')}
     ${mode('tvb', 150, 'The Very Best' + going(runs.tvb), '9 rounds of 13 against every region, with legendaries and items.')}
+    ${mode('synergy', 291, 'Synergy' + going(runs.synergy), 'A region run where weak Pokémon and old partners boost each other.')}
     ${mode('versus', 448, 'VS a friend', 'Same region, same offers. Your teams fight along the way.')}</div>
     ${dock('<div class="row"><button data-act="menu">Back</button><button data-act="rules">How to play</button></div>')}`, 'modes');
 }
 
+let regionMode = 'classic'; // or 'synergy'
 function regions() {
-  const c = done(runs.classic) ? null : runs.classic;
-  view(`<h2>Pick a region</h2><div class="regions">${REGION_LIST.map((r) => `<button class="region" data-act="start" data-arg="${r}" style="--c:${monColor(DATA.starters[r][GEN[r] % 3])}"><b>${cap(r)}${best.wins[r] ? ' <span class="win">★</span>' : ''}</b><span>${DATA.starters[r].map((i) => spriteImg(i)).join('')}</span></button>`).join('')}</div>
-    ${dock(`${c ? `<p class="sub">A new run replaces the one you have going.</p><button class="go" data-act="resume" data-arg="classic">Continue ${cap(c.region)} · ${c.badges}/13</button>` : ''}
+  const c = done(runs[regionMode]) ? null : runs[regionMode];
+  view(`<h2>${regionMode === 'synergy' ? 'Synergy: pick' : 'Pick'} a region</h2><div class="regions">${REGION_LIST.map((r) => `<button class="region" data-act="start" data-arg="${r}" style="--c:${monColor(DATA.starters[r][GEN[r] % 3])}"><b>${cap(r)}${best.wins[r] ? ' <span class="win">★</span>' : ''}</b><span>${DATA.starters[r].map((i) => spriteImg(i)).join('')}</span></button>`).join('')}</div>
+    ${dock(`${c ? `<p class="sub">A new run replaces the one you have going.</p><button class="go" data-act="resume" data-arg="${regionMode}">Continue ${cap(c.region)} · ${c.badges}/13</button>` : ''}
     <div class="row"><button data-act="modes">Back</button><button class="${c ? '' : 'go'}" data-act="start" data-arg="">Surprise me</button></div>`)}`, 'regions');
 }
 
-const label = () => (run.mode === 'tvb' ? `Round ${run.round}/9` : (run.mode === 'vs' ? 'VS · ' : '') + cap(run.region));
+const label = () => (run.mode === 'tvb' ? `Round ${run.round}/9` : ({ vs: 'VS · ', synergy: 'Synergy · ' }[run.mode] || '') + cap(run.region));
 const infoButton = '<button data-act="types" aria-label="Type chart" class="chartbtn">i</button>';
 const nextUp = () => {
   const l = run.badges < 13 && leaderOf(run, run.badges);
@@ -119,7 +121,7 @@ let shownTeam = null;
 const teamGrid = (team, act, level) => {
   shownTeam = { team, act, level };
   return `<div class="team">${team.map((m, i) => `<button class="mon ${m.fainted ? 'out' : ''} ${act ? 'drag' : ''}" style="--c:${monColor(m.dex)}" data-act="mon" data-arg="${i}">
-    <span class="pic">${spriteImg(monArt(m))}</span><span class="info"><b>${act ? i + 1 + '. ' : ''}${monName(m)}</b><small>${m.fainted ? 'Fainted' : 'Lv' + (level || m.level)} · BST ${bst(m)}${m.item ? ' ' + ITEMS[m.item].icon : ''}</small><span class="types">${monTypes(m).map(chip).join(' ')}</span></span></button>`).join('')}</div>`;
+    <span class="pic">${spriteImg(monArt(m))}</span><span class="info"><b>${act ? i + 1 + '. ' : ''}${monName(m)}</b><small>${m.fainted ? 'Fainted' : 'Lv' + (level || m.level)} · ${team === run?.team ? bstTags(m) : 'BST ' + bst(m)}${m.item ? ' ' + ITEMS[m.item].icon : ''}</small><span class="types">${monTypes(m).map(chip).join(' ')}</span></span></button>`).join('')}</div>`;
 };
 
 const tray = () => {
@@ -131,7 +133,37 @@ const tray = () => {
 };
 
 // A choice: touching it shows the details, which hold the button that takes it.
-const card = (dex, act) => `<button class="card" data-act="offer" data-arg="${act}:${dex}" style="--c:${monColor(dex)}"><span class="pic">${spriteImg(dex)}</span><b>${DATA.dex[dex].n}</b><em>BST ${bst({ dex })}</em><span class="types">${chips(dex)}</span></button>`;
+const card = (dex, act) => `<button class="card" data-act="offer" data-arg="${act}:${dex}" style="--c:${monColor(dex)}"><span class="pic">${spriteImg(dex)}</span><b>${DATA.dex[dex].n}</b><em>${bstTags({ dex })}</em><span class="types">${chips(dex)}</span></button>`;
+
+// ---- Synergy: tags and duos ----
+const synOn = () => run?.mode === 'synergy';
+// The BST, and in Synergy the tags; the word gives way to them so it all stays on one line.
+const bstTags = (m) => {
+  const icons = synOn() ? tagsOf(m.dex).map((t) => TAGS[t].icon).join('') + (duosOf(m.dex).length ? '💞' : '') : '';
+  return icons ? `${bst(m)} <span class="tagi">${icons}</span>` : 'BST ' + bst(m);
+};
+// What's on, or nearly on, for the team. Touching it explains all of them.
+const synRow = () => {
+  if (!synOn()) return '';
+  const { tags, duos } = synergies(run.team);
+  const waiting = [...new Set(run.team.filter((m) => !m.fainted).flatMap((m) => duosOf(m.dex)))].filter((d) => !duos.includes(d));
+  const bits = [...(duos.length ? [`<span class="on">💞 ${duos.length > 1 ? '×' + duos.length : '2/2'}</span>`] : []), ...tags.sort((a, b) => b.count - a.count).map((t) => `<span class="${t.level ? 'on' : ''}">${TAGS[t.id].icon} ${t.count}/${t.count < 2 ? 2 : 3}</span>`), ...(waiting.length ? ['<span>💞 1/2</span>'] : [])];
+  return `<button class="synrow${bits.length > 5 ? ' tight' : ''}" data-act="boosts" aria-label="Boosts">${bits.join('') || '<span>Boosts: none yet. Tap to see them</span>'}</button>`;
+};
+const tagLevels = (id, level = 0) => TAGS[id].at.map((v, l) => `<small class="${level === l + 1 ? 'on' : ''}"><b>${l ? '3+' : '2'}</b> ${TAGS[id].desc(v, l)}</small>`).join('');
+function boosts() {
+  const now = synergies(run.team), of = (id) => now.tags.find((t) => t.id === id) || { count: 0, level: 0 };
+  modal(`<h2>Boosts</h2><p class="sub">Only members get the boost, and fainted Pokémon don't count.</p>
+    ${Object.entries(TAGS).map(([id, t]) => `<div class="boost ${of(id).level ? 'on' : ''}"><b>${t.icon} ${t.n} <i>${of(id).count} on your team</i></b><small>${t.who}</small>${tagLevels(id, of(id).level)}</div>`).join('')}
+    <p class="sub">Duos: have both. Once you have one, the other is offered next.</p>
+    ${Object.entries(DUOS).map(([id, d]) => `<div class="boost duo ${now.duos.includes(id) ? 'on' : ''}">${d.ids.map((i) => spriteImg(i)).join('')}<span><b>${d.n}</b><small>${d.desc}</small></span></div>`).join('')}
+    <div class="row"><button class="go" data-act="close">Back</button></div>`, 'sheet');
+}
+const tagInfo = (dex) => {
+  const have = synergies(run.team);
+  return tagsOf(dex).map((id) => `<div class="boost"><b>${TAGS[id].icon} ${TAGS[id].n} <i>${have.tags.find((t) => t.id === id)?.count || 0} on your team</i></b>${tagLevels(id)}</div>`).join('')
+    + duosOf(dex).map((id) => `<div class="boost duo">${DUOS[id].ids.map((i) => spriteImg(i)).join('')}<span><b>💞 ${DUOS[id].n}</b><small>${DUOS[id].desc}</small></span></div>`).join('');
+};
 
 // ---- the type chart ----
 const TYPES = Object.keys(DATA.chart);
@@ -159,7 +191,7 @@ function details(m, buttons = '', level = 0) {
   const later = laterForms(m.dex), s = baseStats(m);
   modal(`<div class="who"><span class="pic">${spriteImg(monArt(m))}</span><div><h2>${monName(m)}</h2><span class="types">${monTypes(m).map(chip).join(' ')}</span><p>BST <b>${bst(m)}</b>${level ? ` · Lv${level}` : ''}</p></div></div>
     <dl>${STATS.map((n, k) => `<dt>${n}</dt><dd><b>${s[k]}</b><i><u style="width:${Math.min(100, s[k] / 1.8)}%;background:hsl(${Math.min(150, s[k])} 75% 55%)"></u></i></dd>`).join('')}</dl>
-    <div class="tinfo">${defends(monTypes(m))}</div>
+    ${synOn() && ['', 'over'].includes(page) ? tagInfo(m.dex) : ''}<div class="tinfo">${defends(monTypes(m))}</div>
     ${m.item ? `<p class="sub">${ITEMS[m.item].icon} ${ITEMS[m.item].n}: ${ITEMS[m.item].desc}</p>` : ''}
     <p class="sub">${m.mega ? 'Mega Evolved' : !later.length ? 'Fully evolved' : evolutionsOf(m.dex).length > 1 ? 'Can evolve. You choose which:' : 'Evolves into'}</p>
     ${later.length && !m.mega ? `<div class="later">${later.map((i) => `<div>${spriteImg(i)}<b>${DATA.dex[i].n}</b><small>BST ${bst({ dex: i })}</small><span class="types">${chips(i)}</span></div>`).join('')}</div>` : ''}
@@ -169,7 +201,7 @@ function details(m, buttons = '', level = 0) {
 function draftScreen() {
   const d = run.draft, first = !run.team.length || (run.badges === 0 && run.team.length < 3);
   const legendary = run.mode === 'tvb' && run.round >= 2 && !d.legendary;
-  view(`${header()}${tray()}${badgeRow()}${hero(dominantType(d.pool)[0], 0, `<h2>${d.legendary ? 'Legendary roll' : d.route}</h2><p>${first ? `Pick ${run.team.length + 1} of 3` : 'Add one'}</p>`, 'route')}
+  view(`${header()}${tray()}${badgeRow()}${synRow()}${hero(dominantType(d.pool)[0], 0, `<h2>${d.legendary ? 'Legendary roll' : d.route}</h2><p>${first ? `Pick ${run.team.length + 1} of 3` : 'Add one'}</p>`, 'route')}
     <div class="fill"><div class="grid${d.pool.length > 9 ? ' many' : ''}">${d.pool.map((i) => card(i, 'pick')).join('')}</div></div>
     ${dock(`${legendary ? `<button data-act="legendary" ${canLegendary(run) ? '' : 'disabled'}>Legendary roll (🎟 ${legendaryCost(run)})</button>` : ''}
     <div class="row"><button data-act="reroll" ${run.tokens && !d.legendary ? '' : 'disabled'}>New route (🎟 1)</button>${first ? '' : '<button data-act="skip">Skip</button>'}</div>`)}`);
@@ -178,12 +210,13 @@ function draftScreen() {
 function readyScreen() {
   const index = run.badges, leader = leaderOf(run, index);
   const theirs = opponentTeam(run, index), lead = theirs[0];
+  const foeTag = synOn() && leaderSynergy(theirs, leader.type).id;
   const down = run.team.some((m) => m.fainted), none = run.team.every((m) => m.fainted);
   view(`${header()}
-    ${teamGrid(run.team, 'lead', levelOf(run))}${badgeRow()}
+    ${teamGrid(run.team, 'lead', levelOf(run))}${badgeRow()}${synRow()}
     <p class="sub">1 fights first. Drag to swap places, tap for stats.</p>
     ${hero(leader.type, index, `<img class="face" src="assets/trainers/${leader.slug}.png" alt=""><div class="who"><h2>${leader.name}</h2><p>${leader.title}${leader.type ? ' · ' + cap(leader.type) : ''}${run.mode === 'tvb' ? ' · ' + cap(leader.region) : ''}</p>
-      <span class="balls" aria-label="${theirs.length} Pokémon">${'<i></i>'.repeat(theirs.length)}</span></div><figure>${spriteImg(monArt(lead), 'lead')}<figcaption>Leads with ${DATA.dex[lead.dex].n}${lead.item ? ' ' + ITEMS[lead.item].icon : ''}</figcaption></figure>`, 'versus')}
+      <span class="balls" aria-label="${theirs.length} Pokémon">${'<i></i>'.repeat(theirs.length)}</span>${foeTag ? `<p class="foetag">${TAGS[foeTag].icon} ${TAGS[foeTag].n}</p>` : ''}</div><figure>${spriteImg(monArt(lead), 'lead')}<figcaption>Leads with ${DATA.dex[lead.dex].n}${lead.item ? ' ' + ITEMS[lead.item].icon : ''}</figcaption></figure>`, 'versus')}
     ${dock(`${down ? `<button data-act="revive" ${run.tokens ? '' : 'disabled'}>Revive the whole team (🎟 1)</button>` : ''}
     <button class="go" data-act="fight" ${none ? 'disabled' : ''}>Battle!</button>
     ${none && !run.tokens ? '<button data-act="giveUp">No revives left: end run</button>' : ''}`)}`);
@@ -191,7 +224,7 @@ function readyScreen() {
 
 function evolveScreen() {
   const p = run.pending[0];
-  view(`${header()}${tray()}${badgeRow()}<h2>${DATA.dex[p.from].n} can become…</h2>
+  view(`${header()}${tray()}${badgeRow()}${synRow()}<h2>${DATA.dex[p.from].n} can become…</h2>
     <div class="grid">${p.options.map((i) => card(i, 'evolve')).join('')}</div>`);
 }
 
@@ -223,13 +256,13 @@ function overScreen() {
   const where = run.mode === 'tvb' ? `round ${run.round}` : cap(run.region);
   view(`${hero(won ? undefined : leader.type, won ? 12 : index, `<h1 class="${won ? 'win' : 'lose'}">${won ? (run.mode === 'tvb' ? 'The Very Best!' : 'Champion!') : 'Run over'}</h1>
       ${won ? `<div class="crest">${puzzle(5)}</div>` : `<img class="face" src="assets/trainers/${leader.slug}.png" alt="">`}<p>${won ? (run.mode === 'tvb' ? 'You beat every trainer there is' : `You cleared ${where}`) : `${leader.name} stopped you in ${where}`}</p>`, 'result')}
-    <div class="stats"><span><b>${run.mode === 'tvb' ? winsTotal(run) : run.badges + '/13'}</b>wins</span><span><b>${scoreOf(run)}</b>points</span><span><b>${run.mode === 'tvb' ? best.tvb || 0 : best.badges}</b>best wins</span></div>
+    <div class="stats"><span><b>${run.mode === 'tvb' ? winsTotal(run) : run.badges + '/13'}</b>wins</span><span><b>${scoreOf(run)}</b>points</span><span><b>${{ tvb: best.tvb, synergy: best.syn }[run.mode] ?? (run.mode === 'tvb' || synOn() ? 0 : best.badges)}</b>best wins</span></div>
     <div class="fill"><p class="sub" id="rank"></p>
     ${teamGrid(run.team, null, levelOf(run))}${badgeRow()}</div>
     ${dock(run.mode === 'vs' ? `<button class="go" data-act="match" data-arg="${run.match}">Back to the match</button><button data-act="menu">Main menu</button>`
       : `${won && run.mode === 'classic' && !run.kothUsed ? `<button class="go" data-act="koth" data-arg="${run.region}">👑 King of the Hill</button>` : ''}<button class="go" data-act="again">Play again</button>
     <div class="row">${run.mode === 'tvb' ? '<button data-act="board" data-arg="tvb">Leaderboard</button>' : '<button data-act="modes">New game</button>'}<button data-act="menu">Main menu</button></div>`)}`, 'over');
-  if (run.mode !== 'vs') showRank(run);
+  if (run.mode === 'classic' || run.mode === 'tvb') showRank(run);
 }
 
 function route() {
@@ -243,6 +276,7 @@ function record() {
     if (run.status === 'won') best.vbest = true;
   }
   if (run.status !== 'won' && run.status !== 'lost') return;
+  if (synOn()) { best.syn = Math.max(best.syn || 0, run.badges); return; } // off the boards while it's being balanced
   run.week ||= weekKey();
   if (run.mode !== 'tvb') best.badges = Math.max(best.badges, run.badges);
   best.score = Math.max(best.score, scoreOf(run));
@@ -319,8 +353,10 @@ function startRun(region, opts) {
 const ACT = {
   menu() { show = null; watching = null; close(); menu(); },
   modes,
-  regions,
+  regions() { regionMode = 'classic'; regions(); },
+  synergy() { regionMode = 'synergy'; regions(); },
   road,
+  boosts,
   resume(slot) { if (slot) { run = runs[slot]; save(); } route(); },
   // A type picks it; '@name' says which panel Back returns to.
   types(arg) {
@@ -346,9 +382,9 @@ const ACT = {
     details(run.break.pool[i], `<button class="go" data-act="keep" data-arg="${i}" ${!kept && full ? 'disabled' : ''}>${kept ? 'Don’t keep' : full ? 'Team is full' : 'Keep'}</button>`);
   },
   lead(i) { makeLead(run, +i); save(); route(); },
-  start(region) { startRun(region || null, {}); },
+  start(region) { startRun(region || null, { mode: regionMode }); },
   tvb() { if (runs.tvb && !['won', 'lost'].includes(runs.tvb.status)) { run = runs.tvb; save(); route(); } else startRun(null, { mode: 'tvb' }); },
-  again() { startRun(run.region, { mode: run.mode === 'tvb' ? 'tvb' : 'classic' }); },
+  again() { startRun(run.region, { mode: run.mode === 'vs' ? 'classic' : run.mode }); },
   legendary() { legendaryRoll(run); save(); route(); },
   trophy(t) { sel.trophy = t; sel.item = sel.target = null; sel.keep = sel.keep.slice(0, keepLimit([...run.trophies, t])); redrawBreak(); },
   keep(i) {
@@ -385,6 +421,7 @@ const ACT = {
       <li>🎟 Tokens revive your team or change the route. You start with 3 and earn one every 3 wins.</li>
       <li>Your team gains levels with every win and evolves after wins 3 and 6, then every win from 8.</li>
       <li><b>The Very Best:</b> 9 rounds of 13 against trainers from every region. Between rounds, take a trophy and keep a few Pokémon. Legendaries, held items and Mega Stones show up later.</li>
+      <li><b>Synergy:</b> a region run where weak Pokémon carry tags. Two or three of a tag, or both of a famous duo, switch on a boost. Some leaders have one too. No leaderboard yet.</li>
       <li><b>VS:</b> you and a friend get the same region and the same offers. Your teams fight at 2, 5 and 8 wins, and again if you both go 13–0.</li>
       <li><b>King of the Hill:</b> the first 13–0 in a region each week takes its throne. Win a region run after that and you can challenge the king.</li>
       <li>Boards and thrones reset every Friday.</li></ul>

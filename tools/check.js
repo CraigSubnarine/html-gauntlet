@@ -1,7 +1,7 @@
 // Rules check, no browser: node tools/check.js
 const fs = require('fs'), vm = require('vm'), path = require('path'), assert = require('assert');
-for (const f of ['data.js', 'engine.js', 'versus.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '../js', f), 'utf8'));
-vm.runInThisContext(`this.T = { newRun, draftPick, skipDraft, reroll, revive, battle, chooseEvolution, DATA, opponentTeam, statsAt, bestMove, REGION_LIST, leaderOf, advanceRound, legendaryRoll, simulate, rngFor, fightStats, vsState, pvp, flip, weekKey, cleanTeam, ITEMS, MEGAS, TROPHIES, levelOf, scoreOf, laterForms, bst, typeEff }`);
+for (const f of ['data.js', 'engine.js', 'synergy.js', 'versus.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '../js', f), 'utf8'));
+vm.runInThisContext(`this.T = { newRun, draftPick, skipDraft, reroll, revive, battle, chooseEvolution, DATA, opponentTeam, statsAt, bestMove, REGION_LIST, leaderOf, advanceRound, legendaryRoll, simulate, rngFor, fightStats, vsState, pvp, flip, weekKey, cleanTeam, ITEMS, MEGAS, TROPHIES, levelOf, scoreOf, laterForms, bst, typeEff, tagsOf, synergies, leaderSynergy, DUOS, lineEnd }`);
 
 assert.deepStrictEqual(T.statsAt([45, 49, 49, 65, 65, 45], 10), [29, 14, 14, 18, 18, 14]);
 assert.strictEqual(T.bestMove(['electric'], ['ground']).eff, 0);
@@ -87,6 +87,39 @@ assert.deepStrictEqual(T.fightStats(one(150, { item: 'eviolite' })[0]), T.fightS
 const sash = T.simulate(one(10, { item: 'focus_sash' }), one(150), T.rngFor('x'));
 assert.strictEqual(sash.events.find((e) => e.t === 'hit' && e.s === 1).hp, 1);
 assert(T.simulate(one(143, { item: 'leftovers' }), one(143), T.rngFor('y')).events.some((e) => e.t === 'heal'));
+
+// ---- Synergy ----
+assert(T.tagsOf(10).includes('swarm') && T.tagsOf(12).includes('swarm'), 'Caterpie keeps its tag as Butterfree');
+assert.deepStrictEqual([143, 208, 212, 150].flatMap(T.tagsOf), [], 'strong lines get no tags');
+const mon = (dex, extra) => ({ dex, level: 50, hp: 100, fainted: false, ...extra });
+const armed = (team, boosts = T.synergies(team).boosts) => team.map((m, i) => ({ ...m, syn: boosts[i] }));
+assert.strictEqual(T.synergies([mon(12), mon(15)]).tags.find((t) => t.id === 'swarm').level, 1);
+assert.strictEqual(T.synergies([mon(12), mon(15, { fainted: true }), mon(150)]).tags.find((t) => t.id === 'swarm').level, 0, 'the fainted do not count');
+assert.strictEqual(T.synergies([mon(12), mon(15), mon(150)]).boosts[2].atk, 1, 'members only');
+const fightSyn = (mine, theirs, key) => T.simulate(armed(mine), theirs, T.rngFor(key));
+assert.strictEqual(fightSyn([mon(47), mon(185)], [mon(135)], 'a').events.find((e) => e.t === 'hit').s, 0, 'Trick Room strikes first');
+const shed = fightSyn([mon(292), mon(291)], [mon(143)], 'b').events.filter((e) => e.t === 'hit' && e.s === 1);
+assert(shed.length && shed[0].eff === 0, 'Wonder Guard');
+assert(fightSyn([mon(20), mon(162)], [mon(150)], 'c').events.some((e) => e.t === 'syn' && e.id === 'pack'));
+assert(fightSyn([mon(202), mon(185)], [mon(16)], 'd').events.some((e) => e.t === 'counter'));
+assert(fightSyn([mon(20), mon(162)], [mon(150)], 'c').team.every((m) => !('syn' in m) && !('up' in m)), 'boosts never stick to the run');
+assert.strictEqual(T.leaderSynergy([mon(123), mon(15)], 'bug').id, 'swarm');
+assert.strictEqual(T.leaderSynergy([mon(6), mon(15)], 'bug').id, null);
+let partners = 0;
+for (let n = 0; n < 300; n++) {
+  const run = T.newRun(n, 'hoenn', { mode: 'synergy' });
+  assert(!('syn' in T.newRun(n, 'hoenn').draft));
+  while (run.status === 'draft' && run.team.length < 3) {
+    const half = run.draft.pool.find((i) => [311, 312, 313, 314, 335, 336, 337, 338].includes(i) && !run.team.some((m) => m.dex === i));
+    const pick = half || run.draft.pool[0];
+    T.draftPick(run, pick);
+    assert(!run.draft || run.draft.pool.length <= 16);
+    const duo = half && Object.values(T.DUOS).find((d) => d.ids.includes(half)), other = duo?.ids.find((i) => i !== half);
+    if (run.draft && other && !run.team.some((m) => m.dex === other)) { assert(run.draft.pool.includes(other), 'partner not offered'); partners++; }
+  }
+}
+assert(partners > 5, 'partners never tested');
+console.log('OK. Synergy tags, duos and leaders.');
 
 // ---- VS: two players, same offers, fights at 2, 5, 8 and a showdown ----
 const play = (seed, dexes) => {

@@ -136,6 +136,11 @@ async function playBattle(root, b) {
   intro.querySelector('p').textContent = b.leader.title;
   arena.append(intro);
   beep(220, 0.3, 'sawtooth', 440);
+  if (b.syn) {
+    const on = [...b.syn.mine.duos.map((d) => '💞 ' + DUOS[d].n), ...b.syn.mine.tags.filter((t) => t.level).map((t) => `${TAGS[t.id].icon} ${TAGS[t.id].n}`)];
+    if (on.length) intro.append(el(`<p class="boosts">Your boosts<br><b>${on.join(' · ')}</b></p>`));
+    if (b.syn.theirs.id) intro.append(el(`<p class="boosts">Theirs<br><b>${TAGS[b.syn.theirs.id].icon} ${TAGS[b.syn.theirs.id].n}</b></p>`));
+  }
   await anim(intro.querySelector('img'), [{ transform: 'translateX(120%) scale(.8)' }, { transform: 'translateX(-8%) scale(1.08)' }, { transform: 'none' }], 650);
   await wait(700);
   await anim(intro, [{ opacity: 1 }, { opacity: 0, transform: 'scale(1.15)' }], 300, { fill: 'forwards' });
@@ -212,6 +217,26 @@ async function playBattle(root, b) {
     await wait(280);
   }
 
+  // Synergy: picking up what a fallen teammate left, and Counter.
+  async function pickedUp(e) {
+    say(`${TAGS[e.id].icon} ${TAGS[e.id].n}! ${nameOf(e.s)} is stronger!`);
+    beep(520, 0.25, 'triangle', 500);
+    burst(centre(e.s), '#ffd23a', 16);
+    await anim(spot[e.s].firstChild, [{ transform: 'none', filter: 'none' }, { transform: 'scale(1.2)', filter: 'brightness(1.8) drop-shadow(0 0 12px #ffd23a)' }, { transform: 'none', filter: 'none' }], 480);
+    await wait(350);
+  }
+  async function countered(e) {
+    const d = 1 - e.s, lost = Math.round(hp[d][active[d]].hp - e.hp);
+    hp[d][active[d]].hp = e.hp;
+    drawBox(d);
+    say(`🛡️ ${nameOf(e.s)} sends damage back!`);
+    beep(260, 0.15, 'square', 120);
+    burst(centre(d), '#ffd23a', 8);
+    const n = spawn(`<div class="dmg">-${lost}%</div>`, centre(d));
+    anim(n, [{ transform: 'translate(-50%,-20px)' }, { transform: 'translate(-50%,-70px)', opacity: 0 }], 700, { fill: 'forwards' }).then(() => n.remove());
+    await wait(420);
+  }
+
   async function faint(e) {
     const img = spot[e.s].firstChild;
     say(`${nameOf(e.s)} fainted!`);
@@ -229,6 +254,8 @@ async function playBattle(root, b) {
     else if (e.t === 'hit') await hit(e);
     else if (e.t === 'faint') await faint(e);
     else if (e.t === 'heal') await heal(e);
+    else if (e.t === 'syn') await pickedUp(e);
+    else if (e.t === 'counter') await countered(e);
   }
   if (me !== show) return;
   if (!me.skip) {
