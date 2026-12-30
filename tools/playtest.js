@@ -127,11 +127,13 @@ const { serve } = require('./server');
         await inView(`[data-act=${button}]`);
       }
       // Every choice list of ordinary size shows in full on that short phone; a huge one scrolls by itself.
-      await page.evaluate(() => { run = newRun(5, 'sinnoh'); run.draft.pool = Object.keys(DATA.dex).slice(0, 16).map(Number); route(); });
+      await page.evaluate(() => { run = newRun(5, 'sinnoh'); run.badges = 3; run.draft.pool = Object.keys(DATA.dex).slice(0, 16).map(Number); route(); });
       await page.waitForTimeout(1500); await shot('17b-draft-16'); await inView('[data-act=reroll]');
       await page.setViewportSize({ width: 360, height: 740 }); await shot('17b1-draft-16-usual');
-      assert(await page.locator('.fill').evaluate((e) => e.scrollHeight <= e.clientHeight + 1), '16 offers do not all fit');
-      await page.evaluate(() => details({ dex: 133 })); await page.waitForTimeout(800); await shot('17b2-eevee'); await page.evaluate(() => close());
+      assert(await page.locator('.fill').evaluate((e) => e.scrollHeight - e.clientHeight) <= 1, '16 offers do not all fit: ' + await page.locator('.fill').evaluate((e) => e.scrollHeight - e.clientHeight));
+      await page.evaluate(() => { run = newRun(4, 'alola'); run.badges = 6; run.pending = [{ slot: 0, from: 133, options: evolutionsOf(133) }]; run.team = [{ slot: 0, dex: 133, level: 30, hp: 100 }]; run.status = 'evolve'; route(); }); await page.waitForTimeout(1000); await shot('17b5-evolve-choice');
+      assert.strictEqual(await page.locator('.badges img').count(), 6, 'badges won');
+      await page.evaluate(() => details({ dex: 133 })); await page.waitForTimeout(800); await shot('17b2-eevee'); await page.evaluate(() => { close(); run = newRun(5, 'sinnoh'); route(); });
       await page.setViewportSize({ width: 740, height: 360 }); await shot('17b3-sideways'); await inView('[data-act=reroll]'); await page.setViewportSize({ width: 360, height: 640 });
       await page.evaluate(() => { run = null; modes(); }); await page.waitForTimeout(500); await shot('17b4-modes-short'); await wide('modes'); await inView('[data-act=rules]');
       await page.evaluate(() => regions()); await page.waitForTimeout(800); await shot('17c-regions-short');

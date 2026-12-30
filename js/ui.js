@@ -20,7 +20,8 @@ const overlay = document.getElementById('overlay');
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 const chip = (t) => `<span class="type" style="--c:${COLORS[t]}">${t}</span>`;
 const chips = (dex) => DATA.dex[dex].t.map(chip).join(' ');
-const badgeBar = () => `<div class="badges" aria-label="${run.badges} of 13 wins">${Array.from({ length: 13 }, (_, i) => `<i class="${i < run.badges ? 'on' : ''}"></i>`).join('')}</div>`;
+// Right under the team: the eight gym badges, then the Champion Badge as its pieces come in.
+const badgeRow = () => (!run.badges ? '' : `<div class="badges" role="img" aria-label="${run.badges} of 13 wins">${Array.from({ length: 8 }, (_, i) => `<span>${i < run.badges ? `<img src="${badgeArt(leaderOf(run, i), i)}" alt="">` : ''}</span>`).join('')}${puzzle(Math.max(0, run.badges - 8))}</div>`);
 const done = (r) => !r || r.status === 'won' || r.status === 'lost';
 const over = () => done(run);
 
@@ -93,7 +94,7 @@ function regions() {
 }
 
 const label = () => (run.mode === 'tvb' ? `Round ${run.round}/9` : (run.mode === 'vs' ? 'VS · ' : '') + cap(run.region));
-const header = () => `<div class="bar"><span>${label()} · ${run.badges}/13</span><span>🎟 ${run.tokens}</span><button data-act="pause" aria-label="Pause">${PAUSE_ICON}</button></div>${badgeBar()}`;
+const header = () => `<div class="bar"><span>${label()} · ${run.badges}/13</span><span>🎟 ${run.tokens}</span><button data-act="pause" aria-label="Pause">${PAUSE_ICON}</button></div>`;
 
 // A team, two to a row. Touching one shows its details. With `act` ('lead' or 'front') it can also be
 // dragged onto another to swap places, and the details offer a move to the front.
@@ -129,7 +130,7 @@ function details(m, buttons = '', level = 0) {
 function draftScreen() {
   const d = run.draft, first = !run.team.length || (run.badges === 0 && run.team.length < 3);
   const legendary = run.mode === 'tvb' && run.round >= 2 && !d.legendary;
-  view(`${header()}${tray()}${hero(dominantType(d.pool)[0], 0, `<h2>${d.legendary ? 'Legendary roll' : d.route}</h2><p>${first ? `Pick ${run.team.length + 1} of 3` : 'Add one'}</p>`, 'route')}
+  view(`${header()}${tray()}${badgeRow()}${hero(dominantType(d.pool)[0], 0, `<h2>${d.legendary ? 'Legendary roll' : d.route}</h2><p>${first ? `Pick ${run.team.length + 1} of 3` : 'Add one'}</p>`, 'route')}
     <div class="fill"><div class="grid${d.pool.length > 9 ? ' many' : ''}">${d.pool.map((i) => card(i, 'pick')).join('')}</div></div>
     ${dock(`${legendary ? `<button data-act="legendary" ${canLegendary(run) ? '' : 'disabled'}>Legendary roll (🎟 ${legendaryCost(run)})</button>` : ''}
     <div class="row"><button data-act="reroll" ${run.tokens && !d.legendary ? '' : 'disabled'}>New route (🎟 1)</button>${first ? '' : '<button data-act="skip">Skip</button>'}</div>`)}`);
@@ -140,7 +141,7 @@ function readyScreen() {
   const theirs = opponentTeam(run, index), lead = theirs[0];
   const down = run.team.some((m) => m.fainted), none = run.team.every((m) => m.fainted);
   view(`${header()}
-    ${teamGrid(run.team, 'lead', levelOf(run))}
+    ${teamGrid(run.team, 'lead', levelOf(run))}${badgeRow()}
     <p class="sub">1 fights first. Drag to swap places, tap for stats.</p>
     ${hero(leader.type, index, `<img class="face" src="assets/trainers/${leader.slug}.png" alt=""><div class="who"><h2>${leader.name}</h2><p>${leader.title}${leader.type ? ' · ' + cap(leader.type) : ''}${run.mode === 'tvb' ? ' · ' + cap(leader.region) : ''}</p>
       <span class="balls" aria-label="${theirs.length} Pokémon">${'<i></i>'.repeat(theirs.length)}</span></div><figure>${spriteImg(monArt(lead), 'lead')}<figcaption>Leads with ${DATA.dex[lead.dex].n}${lead.item ? ' ' + ITEMS[lead.item].icon : ''}</figcaption></figure>`, 'versus')}
@@ -151,7 +152,7 @@ function readyScreen() {
 
 function evolveScreen() {
   const p = run.pending[0];
-  view(`${header()}<h2>${DATA.dex[p.from].n} can become…</h2>
+  view(`${header()}${tray()}${badgeRow()}<h2>${DATA.dex[p.from].n} can become…</h2>
     <div class="grid">${p.options.map((i) => card(i, 'evolve')).join('')}</div>`);
 }
 
@@ -183,10 +184,9 @@ function overScreen() {
   const where = run.mode === 'tvb' ? `round ${run.round}` : cap(run.region);
   view(`${hero(won ? undefined : leader.type, won ? 12 : index, `<h1 class="${won ? 'win' : 'lose'}">${won ? (run.mode === 'tvb' ? 'The Very Best!' : 'Champion!') : 'Run over'}</h1>
       ${won ? `<div class="crest">${puzzle(5)}</div>` : `<img class="face" src="assets/trainers/${leader.slug}.png" alt="">`}<p>${won ? (run.mode === 'tvb' ? 'You beat every trainer there is' : `You cleared ${where}`) : `${leader.name} stopped you in ${where}`}</p>`, 'result')}
-    ${badgeBar()}
     <div class="stats"><span><b>${run.mode === 'tvb' ? winsTotal(run) : run.badges + '/13'}</b>wins</span><span><b>${scoreOf(run)}</b>points</span><span><b>${run.mode === 'tvb' ? best.tvb || 0 : best.badges}</b>best wins</span></div>
-    <div class="fill">${!won && run.badges > 8 ? `<div class="pieces"><span>${puzzle(run.badges - 8)}</span>Champion Badge: ${run.badges - 8} of 5 pieces</div>` : ''}<p class="sub" id="rank"></p>
-    ${teamGrid(run.team, null, levelOf(run))}</div>
+    <div class="fill"><p class="sub" id="rank"></p>
+    ${teamGrid(run.team, null, levelOf(run))}${badgeRow()}</div>
     ${dock(run.mode === 'vs' ? `<button class="go" data-act="match" data-arg="${run.match}">Back to the match</button><button data-act="menu">Main menu</button>`
       : `${won && run.mode === 'classic' && !run.kothUsed ? `<button class="go" data-act="koth" data-arg="${run.region}">👑 King of the Hill</button>` : ''}<button class="go" data-act="again">Play again</button>
     <div class="row">${run.mode === 'tvb' ? '<button data-act="board" data-arg="tvb">Leaderboard</button>' : '<button data-act="modes">New game</button>'}<button data-act="menu">Main menu</button></div>`)}`, 'over');
