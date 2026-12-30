@@ -26,12 +26,15 @@ button:focus-visible, a:focus-visible { outline: 3px solid #fff; }
 .hero .gym { z-index: 0; }
 .hero .on { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 14px; text-align: center; font-weight: 800; text-shadow: 0 2px 4px #000, 0 0 2px #000; }
 .hero .on img { image-rendering: pixelated; }
-#screen > .hero.title { flex: 1 1 0; min-height: 0; display: flex; }
-.hero.title .on { flex: 1; justify-content: flex-end; overflow: hidden; }
-.hero.title h1 { font-size: 3.4rem; }
-.hero .on img.trophy { width: 140px; height: 140px; border-radius: 28px; image-rendering: auto; box-shadow: 0 8px 20px #0008; }
-.parade { display: flex; align-items: flex-end; justify-content: center; gap: 6px; }
-.parade img { width: 70px; height: 70px; object-fit: contain; }
+/* the menu: a room fills the screen behind everything */
+.backdrop { position: fixed; inset: 0; z-index: -1; }
+.backdrop::after { content: ''; position: absolute; inset: 0; background: linear-gradient(#171233b0, transparent 40%, transparent 50%, #171233e0 85%); }
+.backdrop .gym + .gym { animation: fade 1.5s both; }
+@keyframes fade { from { opacity: 0; } }
+.title { display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 8px; font-weight: 800; text-shadow: 0 2px 4px #000, 0 0 2px #000; }
+.title img { width: 112px; height: 112px; border-radius: 24px; box-shadow: 0 8px 20px #0008; }
+.title h1 { font-size: 3rem; }
+#screen:has(.backdrop) .dock { background: none; }
 .hero.route .on { flex-direction: row; justify-content: space-between; padding: 6px 12px; } .hero.route h2 { font-size: 1.1rem; }
 .hero.versus .on { flex-direction: row; align-items: flex-end; justify-content: space-between; gap: 8px; min-height: 160px; padding: 10px; }
 #screen > .hero.versus { flex: 1 1 0; min-height: 160px; max-height: 260px; display: flex; }
@@ -41,7 +44,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #fff; }
 .versus .who .balls { justify-content: center; margin-top: 6px; }
 .versus figure { display: flex; flex-direction: column; align-items: center; font-size: .72rem; max-width: 96px; }
 .versus figure img { width: 84px; height: 84px; object-fit: contain; }
-.hero.result .on { min-height: 0; padding: 10px; } .hero.result .on img.face, .hero.result .on img.trophy { width: 96px; height: 96px; }
+.hero.result .on { min-height: 0; padding: 10px; } .hero.result .on img.face { width: 96px; height: 96px; }
 
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .stats span { background: var(--panel); border-radius: 14px; padding: 8px 4px; text-align: center; font-size: .75rem; color: var(--soft); }
@@ -131,9 +134,8 @@ button.card.on { border-color: var(--gold); }
 .fill > .sub { margin-bottom: 4px; }
 .mon i { font-style: normal; }
 @media (max-height: 760px) {
-  .parade { display: none; }
-  .hero .on img.trophy { width: 100px; height: 100px; }
-  .hero.title h1 { font-size: 2.4rem; }
+  .title img { width: 92px; height: 92px; }
+  .title h1 { font-size: 2.4rem; }
 }
 
 /* A long list of choices goes four across and short, so most of it shows at once. */
@@ -170,10 +172,16 @@ button.mode { justify-content: flex-start; text-align: left; gap: 12px; padding:
 .mode img { width: 68px; height: 68px; object-fit: contain; image-rendering: pixelated; flex: none; }
 .mode b { display: block; font-size: 1.1rem; } .mode small { font-weight: 600; color: var(--soft); font-size: .82rem; line-height: 1.3; display: block; }
 .mode em { font-style: normal; font-size: .68rem; background: var(--gold); color: #2a1600; border-radius: 99px; padding: 2px 7px; vertical-align: middle; }
-.quiet > button, .quiet > a.btn { background: none; border: 0; box-shadow: none; color: var(--soft); font-size: .9rem; min-width: 0; overflow: hidden; }
+.quiet > button, .quiet > a.btn { background: none; border: 0; box-shadow: none; font-size: .9rem; min-width: 0; overflow: hidden; text-shadow: 0 1px 3px #000; }
 .quiet b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mon.drag { touch-action: none; cursor: grab; }
 .mon[data-held] { position: relative; z-index: 9; pointer-events: none; opacity: .92; box-shadow: 0 10px 20px #000a; scale: 1.05; }
 .mon.over { outline: 3px solid var(--gold); }
 .mon .type { font-size: .56rem; padding: 1px 4px; letter-spacing: 0; }
 .sheet .row > .go { flex: 2; }
+
+/* tabs: the region row swipes sideways, and the half-cut tab at the edge shows there's more */
+.tabs { display: flex; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; margin: 0 -12px; padding: 2px 12px; scrollbar-width: none; }
+.tabs > button { flex: none; color: var(--soft); border-radius: 99px; font-size: .9rem; }
+.tabs.two > button { flex: 1; }
+.tabs > [aria-selected=true] { background: var(--gold); color: #2a1600; border-bottom-color: #8a5a00; }

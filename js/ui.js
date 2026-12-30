@@ -52,12 +52,23 @@ const hero = (type, index, html, cls = '') => `<section class="hero ${cls}">${gy
 // Buttons that must never end up under the phone's own bar: they stick to the bottom of the screen.
 const dock = (html) => `<div class="dock">${html}</div>`;
 
+// The menu's scenery: every room in turn, fading into the next.
+const ROOMS = shuffle(Object.keys(GYMS), Math.random);
+let room = 0;
+const roomArt = () => gymArt(ROOMS[room], ROOMS[room] === 'champion' ? 12 : ROOMS[room] === 'hall' ? 8 : 0, true);
+setInterval(() => {
+  if (page !== 'menu' || document.hidden) return;
+  room = (room + 1) % ROOMS.length;
+  const back = screen.querySelector('.backdrop');
+  while (back.children.length > 1) back.firstChild.remove();
+  back.insertAdjacentHTML('beforeend', roomArt());
+}, 6000);
+
 function menu() {
-  const parade = [6, 25, 9, 3].map((i) => spriteImg(i)).join('');
   const me = account.user ? `<button data-act="profile">👤 ${who(account.name ?? 'Player')}</button>` : account.online ? '<button data-act="signIn">Sign in</button>' : '';
   const regionsWon = Object.keys(best.wins).length;
   const record = [best.badges && `Best ${best.badges}/13`, regionsWon && `${regionsWon}/9 regions`, best.vbest ? '★ The Very Best' : best.tvb && `Very Best ${best.tvb} wins`].filter(Boolean).join(' · ');
-  view(`${hero(undefined, 12, `<img class="trophy" src="assets/trophy.svg" alt=""><h1>Gauntlet</h1>${record ? `<p>${record}</p>` : ''}<div class="parade">${parade}</div>`, 'title')}
+  view(`<div class="backdrop">${roomArt()}</div><header class="title"><img src="assets/trophy.svg" alt=""><h1>Gauntlet</h1>${record ? `<p>${record}</p>` : ''}</header>
     ${dock(`${!over() ? `<button class="go" data-act="resume">Continue · ${label()} · ${run.badges}/13</button>` : ''}
     <button class="${over() ? 'go' : ''}" data-act="modes">New game</button>
     <div class="row"><button data-act="board">Leaderboard</button><button data-act="settings">Settings</button></div>

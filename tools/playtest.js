@@ -51,6 +51,11 @@ const { serve } = require('./server');
   const parts = {
     run: async ({ page, shot, wide, tap, inView, dragTouch, fits, skipAll }) => {
       await page.waitForSelector('[data-act=modes]'); await shot('1-menu'); await wide('menu');
+      const roomNow = () => page.evaluate(() => document.querySelector('.backdrop').lastChild.src);
+      const firstRoom = await roomNow();
+      await page.waitForTimeout(8000); await shot('1a-menu-next');
+      assert.notStrictEqual(await roomNow(), firstRoom, 'the menu scenery never changes');
+      assert(await page.evaluate(() => new Set(ROOMS.map((_, i) => ((room = i), roomArt()))).size === 20), 'a room is missing');
       await tap('modes'); await page.waitForTimeout(1000); await wide('modes'); await shot('1b-modes');
       await tap('regions'); await page.waitForTimeout(2500); await wide('regions'); await shot('2-regions');
       await page.locator('[data-arg=kanto]').click();
@@ -233,6 +238,12 @@ const { serve } = require('./server');
       assert(await page.evaluate(() => runs.classic.kothUsed), 'clear not used up');
       await page.evaluate(() => menu());
       await tap('board'); await page.locator('.entry').first().waitFor(); await fits('33-board', '[data-act=menu]');
+      await page.locator('.tabs:not(.two) [data-arg=paldea]').tap(); await page.locator('text=Nobody yet').waitFor(); await fits('33b-board-paldea', '[data-act=menu]');
+      assert(await page.locator('.tabs:not(.two) [data-arg=paldea]').evaluate((e) => e.ariaSelected === 'true' && e.getBoundingClientRect().right <= innerWidth), 'chosen tab off screen');
+      await page.locator('.tabs [data-arg=tvb]').tap(); await fits('33c-board-tvb', '[data-act=menu]');
+      assert.strictEqual(await page.locator('.tabs').count(), 1, 'regions shown on The Very Best');
+      await page.locator('.tabs button').first().tap(); await page.waitForTimeout(300);
+      assert.strictEqual(await page.evaluate(() => boardRegion), 'paldea', 'lost the region');
 
       // VS: challenge, play my side to 13-0, their side arrives, showdown.
       await page.evaluate(() => menu());

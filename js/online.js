@@ -70,14 +70,18 @@ async function kingOf(region) {
   return { ...data, team: cleanTeam(data.team), name: (await namesOf([data.user_id]))[data.user_id] || 'Player' };
 }
 
-let boardRegion = null;
+let boardRegion = null, lastRegion = 'kanto'; // the region tab to go back to from The Very Best
 async function board(region) {
   boardRegion = region || boardRegion || run?.region || 'kanto';
   const tvb = boardRegion === 'tvb';
+  if (!tvb) lastRegion = boardRegion;
+  const tab = (id, name, on) => `<button role="tab" aria-selected="${on}" data-act="board" data-arg="${id}">${name}</button>`;
   const frame = (body) => {
-    view(`<h2>This week’s best</h2>${regionSelect('boardRegion', boardRegion, `<option value="tvb" ${tvb ? 'selected' : ''}>The Very Best</option>`)}
+    view(`<h2>This week’s best</h2><div class="tabs two" role="tablist" aria-label="Mode">${tab(lastRegion, 'Region run', !tvb)}${tab('tvb', 'The Very Best', tvb)}</div>
+      ${tvb ? '' : `<div class="tabs" role="tablist" aria-label="Region">${REGION_LIST.map((r) => tab(r, cap(r), r === boardRegion)).join('')}</div>`}
       <div class="fill list">${body}</div><p class="sub">Resets Friday.${account.user || !account.online ? '' : ' Sign in to get on it.'}</p>
       ${dock(`<div class="row"><button data-act="menu">Back</button>${tvb ? '' : `<button data-act="koth" data-arg="${boardRegion}">👑 King</button>`}${account.user || !account.online ? '' : '<button class="go" data-act="signIn">Sign in</button>'}</div>`)}`, 'board');
+    screen.querySelector('.tabs:not(.two) [aria-selected=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   };
   frame('<p class="sub">Loading…</p>');
   const mine = token;
@@ -336,9 +340,6 @@ Object.assign(ACT, {
   orderBack() { picking.back(); },
 });
 
-document.addEventListener('change', (e) => {
-  if (e.target.id === 'boardRegion') board(e.target.value);
-});
 // The other player moves whenever they like: look again every so often while a VS screen is up.
 setInterval(() => {
   const field = document.getElementById('foe');
