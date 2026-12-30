@@ -1,9 +1,12 @@
 # Gauntlet (html-gauntlet)
 
-The Gauntlet from the old CS-TCG site, rebuilt for the Arcade. Pokémon, 13 battles, automatic fights with animation. Plan and Craig's calls: `../gauntlet-plan.md`.
+The Gauntlet from the old CS-TCG site, rebuilt for the Arcade. Pokémon, 13 battles, automatic fights with animation, plus The Very Best, VS, King of the Hill and weekly leaderboards. Plan and Craig's calls: `../gauntlet-plan.md`.
 
 - Run: any static server (`node -e "require('./tools/server').serve('.').then(s=>console.log(s.url))"`).
 - Check the rules: `node tools/check.js`. Play it headless: `node tools/playtest.js` (NODE_PATH as in `../CLAUDE.md`).
 - Rebuild the data and leader art: `python tools/build-data.py`.
-- Replay hooks: a score, seeded runs, 9 regions to clear. Leaderboards and daily run come in step 2.
+- Replay hooks: score, seeded runs, 9 regions, a 9-round campaign, weekly boards, VS matches, a throne per region.
+- Database for VS and King of the Hill: `supabase/gauntlet.sql` (already applied to the Arcade project).
+- The browser test stands in a fake server for the signed-in screens; a real Google sign-in can't run headless.
+- Lesson: on Android, an installed app is drawn under the navigation bar. Keep `viewport-fit=cover` and pad by `env(safe-area-inset-bottom)`; a headless phone-size test cannot catch this.
 - Lesson: top-level `const top` or `const history` breaks a plain script, because `window` already owns the name.

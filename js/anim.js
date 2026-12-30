@@ -6,6 +6,31 @@ const spriteUrl = (dex, back) => `${SPRITES}other/showdown/${back ? 'back/' : ''
 const spriteImg = (dex, cls = '', back = false) =>
   `<img class="${cls}" src="${spriteUrl(dex, back)}" alt="" draggable="false" onerror="this.onerror=null;this.src='${SPRITES}${dex}.png'">`;
 
+// The Champion Badge: a piece for each of the Elite Four (the ring) and the last from the Champion (the middle).
+let badgeId = 0;
+function puzzle(have, fresh = 0) {
+  const at = (deg, r) => [100 + r * Math.sin((deg * Math.PI) / 180), 100 - r * Math.cos((deg * Math.PI) / 180)].map((v) => v.toFixed(1));
+  const circle = (c, r, fill) => `<circle cx="${c[0]}" cy="${c[1]}" r="${r}" fill="${fill}"/>`;
+  const id = 'badge' + ++badgeId, mid = [100, 100];
+  const art = `${circle(mid, 96, '#ffc21f')}${circle(mid, 89, '#ffe270')}${circle(mid, 82, '#4a2f9e')}
+    ${[22, 67, 112, 157, 202, 247, 292, 337].map((a) => `<path d="M100 100L${at(a - 6, 82)}L${at(a + 6, 82)}Z" fill="#6a4ac8"/>`).join('')}
+    ${['#e8434f', '#3d8bf0', '#4fc46a', '#f5912e'].map((c, k) => `<path d="M${at(k * 90 + 45, 82)}L${at(k * 90 + 56, 66)}L${at(k * 90 + 45, 50)}L${at(k * 90 + 34, 66)}Z" fill="${c}" stroke="#fff6c8" stroke-width="4"/>`).join('')}`;
+  const centre = `${circle(mid, 42, '#ffc21f')}${circle(mid, 36, '#fff')}<path d="M64 100a36 36 0 0 1 72 0Z" fill="#e8434f"/><path d="M64 100h72" stroke="#171233" stroke-width="7"/>
+    ${circle(mid, 12, '#171233')}${circle(mid, 7, '#fff')}<path d="M80 80l-3-22 12 10 11-16 11 16 12-10-3 22Z" fill="#ffd23a" stroke="#171233" stroke-width="3" stroke-linejoin="round"/>`;
+  const masks = [0, 1, 2, 3].map((k) => `<mask id="${id}-${k}" maskUnits="userSpaceOnUse" x="-20" y="-20" width="240" height="240">
+    <path d="M100 100L${at(k * 90, 100)}A100 100 0 0 1 ${at(k * 90 + 90, 100)}Z" fill="#fff"/>${circle(at(k * 90 + 8, 69), 12, '#000')}${circle(at(k * 90 + 98, 69), 12, '#fff')}${circle(mid, 43, '#000')}</mask>`).join('');
+  const pieces = [0, 1, 2, 3, 4].map((k) => {
+    if (k >= have) {
+      return k < 4 ? `<g mask="url(#${id}-${k})" opacity=".55">${circle(mid, 96, '#100a26')}</g>` : `<circle cx="100" cy="100" r="41" fill="#100a26" fill-opacity=".55" stroke="#c8c0ee" stroke-width="2" stroke-dasharray="6 5"/>`;
+    }
+    const [dx, dy] = k < 4 ? at(k * 90 + 45, 90).map((v) => v - 100) : [0, -90];
+    const gap = have < 5 && k < 4 ? at(k * 90 + 45, 3).map((v) => (v - 100).toFixed(1)) : [0, 0];
+    const body = k < 4 ? `<g mask="url(#${id}-${k})">${art}</g>` : centre;
+    return `<g transform="translate(${gap})"><g class="piece${k + 1 === fresh ? ' new' : ''}" style="--dx:${dx}px;--dy:${dy}px">${body}</g></g>`;
+  }).join('');
+  return `<svg class="puzzle" viewBox="0 0 200 200" role="img" aria-label="Champion Badge, ${have} of 5 pieces"><defs>${masks}</defs>${pieces}</svg>`;
+}
+
 const el = (html) => {
   const t = document.createElement('template');
   t.innerHTML = html.trim();
@@ -60,6 +85,7 @@ async function playBattle(root, b) {
   const teams = [b.mine, b.theirs];
   const hp = teams.map((t) => t.map((m) => ({ hp: m.fainted ? 0 : m.hp })));
   const color = COLORS[b.leader.type] || '#6a5acd';
+  const foe = b.leader.name; // may be another player's name: only ever written as text
   const arena = el(`<div class="arena">${gymArt(b.leader.type, b.index)}
     <div class="spot s0"></div><div class="spot s1"></div>
     <div class="hpbox s0" hidden></div><div class="hpbox s1" hidden></div>
@@ -68,7 +94,7 @@ async function playBattle(root, b) {
   const $ = (s) => arena.querySelector(s);
   const spot = [$('.spot.s0'), $('.spot.s1')], box = [$('.hpbox.s0'), $('.hpbox.s1')], msg = $('.msg');
   const active = [null, null];
-  const nameOf = (s) => DATA.dex[teams[s][active[s]].dex].n;
+  const nameOf = (s) => monName(teams[s][active[s]]);
   const say = (text) => (msg.textContent = text);
 
   const balls = (s) => `<span class="balls">${hp[s].map((m) => `<i class="${m.hp <= 0 ? 'out' : ''}"></i>`).join('')}</span>`;
@@ -76,7 +102,7 @@ async function playBattle(root, b) {
     const m = teams[s][active[s]], v = hp[s][active[s]].hp;
     if (box[s].dataset.i !== String(active[s])) {
       box[s].dataset.i = active[s];
-      box[s].innerHTML = `<div class="top"><span>${DATA.dex[m.dex].n}</span><span>Lv${m.level}</span></div><div class="hp"><i></i></div><div class="top"><span class="pips"></span><span class="num"></span></div>`;
+      box[s].innerHTML = `<div class="top"><span>${monName(m)}</span><span>Lv${m.level}</span></div><div class="hp"><i></i></div><div class="top"><span class="pips"></span><span class="num"></span></div>`;
     }
     const fill = box[s].querySelector('.hp i');
     fill.style.width = v + '%';
@@ -104,7 +130,10 @@ async function playBattle(root, b) {
   };
 
   // Leader entrance
-  const intro = el(`<div class="intro" style="--c:${color}"><img src="assets/trainers/${b.leader.slug}.png" alt=""><h2>${b.leader.name}</h2><p class="sub">${b.leader.title}</p></div>`);
+  const face = b.leader.slug ? `<img src="assets/trainers/${b.leader.slug}.png" alt="">` : '<img src="assets/trophy.svg" alt="">';
+  const intro = el(`<div class="intro" style="--c:${color}">${face}<h2></h2><p class="sub"></p></div>`);
+  intro.querySelector('h2').textContent = foe;
+  intro.querySelector('p').textContent = b.leader.title;
   arena.append(intro);
   beep(220, 0.3, 'sawtooth', 440);
   await anim(intro.querySelector('img'), [{ transform: 'translateX(120%) scale(.8)' }, { transform: 'translateX(-8%) scale(1.08)' }, { transform: 'none' }], 650);
@@ -116,7 +145,7 @@ async function playBattle(root, b) {
     const { s } = e;
     active[s] = e.i;
     hp[s][e.i].hp = e.hp;
-    say(s === 0 ? `Go, ${nameOf(s)}!` : `${b.leader.name} sends out ${nameOf(s)}!`);
+    say(s === 0 ? `Go, ${nameOf(s)}!` : `${foe} sends out ${nameOf(s)}!`);
     spot[s].replaceChildren();
     const at = centre(s);
     const ball = spawn('<div class="ball"></div>', at);
@@ -124,7 +153,7 @@ async function playBattle(root, b) {
     await anim(ball, [{ transform: `translate(${from}px,40px)` }, { transform: `translate(${from / 2}px,-90px) rotate(360deg)` }, { transform: 'translate(-50%,0) rotate(720deg)' }], 420, { fill: 'forwards' });
     ball.remove();
     beep(600, 0.12, 'square', 500);
-    spot[s].innerHTML = spriteImg(teams[s][e.i].dex, 'pk', s === 0);
+    spot[s].innerHTML = spriteImg(monArt(teams[s][e.i]), 'pk', s === 0);
     const img = spot[s].firstChild;
     img.onload = () => (img.style.width = Math.min(img.naturalWidth * 2.2, spot[s].clientWidth) + 'px');
     burst(at, '#fff', 8);
@@ -175,6 +204,14 @@ async function playBattle(root, b) {
     await wait(big ? 300 : 160);
   }
 
+  async function heal(e) {
+    hp[e.s][active[e.s]].hp = e.hp;
+    drawBox(e.s);
+    say(`${nameOf(e.s)} healed with its Leftovers.`);
+    beep(700, 0.1, 'sine', 300);
+    await wait(280);
+  }
+
   async function faint(e) {
     const img = spot[e.s].firstChild;
     say(`${nameOf(e.s)} fainted!`);
@@ -191,21 +228,24 @@ async function playBattle(root, b) {
     if (e.t === 'send') await sendOut(e);
     else if (e.t === 'hit') await hit(e);
     else if (e.t === 'faint') await faint(e);
+    else if (e.t === 'heal') await heal(e);
   }
   if (me !== show) return;
   if (!me.skip) {
-    say(b.won ? `You beat ${b.leader.name}!` : `${b.leader.name} wins.`);
+    say(b.won ? `You beat ${foe}!` : `${foe} wins.`);
     if (b.won) {
       const [w, h] = [arena.clientWidth / 2, arena.clientHeight * 0.4];
-      // The leader's own badge. The Champion gives the trophy; the Elite Four and Alola have no badges, so a medal.
-      const art = b.index === 12 ? 'assets/trophy.svg' : b.index < 8 && run.region !== 'alola' ? `assets/badges/${run.region}-${b.index}.png` : null;
-      const badge = spawn(art ? `<img class="badge art" src="${art}" alt="">` : `<div class="badge" style="--c:${color}">★</div>`, [w, h]);
-      if (art && b.index < 8) say(`You won ${b.leader.name}'s badge!`);
+      // A gym leader's own badge; the Elite Four and the Champion give pieces of the Champion Badge.
+      const piece = !b.pvp && b.index >= 8 ? b.index - 7 : 0;
+      const badge = spawn(piece ? `<div class="badge jigsaw${piece === 5 ? ' done' : ''}">${puzzle(piece, piece)}</div>`
+        : `<img class="badge art" src="${b.badge || 'assets/trophy.svg'}" alt="">`, [w, h]);
+      if (piece) say(piece === 5 ? 'The Champion Badge is complete!' : `You won a piece of the Champion Badge! (${piece} of 5)`);
+      else if (!b.pvp) say(b.badge.includes('items/') ? `You won ${foe}'s Z-Crystal!` : `You won ${foe}'s badge!`);
       anim(badge, [{ transform: 'translate(-50%,-50%) scale(0) rotate(-220deg)' }, { transform: 'translate(-50%,-50%) scale(1.35) rotate(10deg)' }, { transform: 'translate(-50%,-50%) scale(1)' }], 600, { fill: 'forwards' });
       burst([w, h], '#ffd23a', 20);
     }
     (b.won ? [523, 659, 784, 1047] : [392, 330, 262]).forEach((f, k) => setTimeout(() => beep(f, 0.22), k * 130));
-    await wait(1800);
+    await wait(!b.pvp && b.index >= 8 ? 2800 : 1800);
   }
   show = null;
 }
