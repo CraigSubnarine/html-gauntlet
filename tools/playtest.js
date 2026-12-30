@@ -241,7 +241,8 @@ const { serve } = require('./server');
         for (const k of Object.keys(runs)) delete runs[k];
         menu();
       });
-      await fits('21-menu-signed', '[data-suggest]');
+      await fits('21-menu-signed', '[data-suggest]'); await inView('[href="https://cs-tcg.com/"]');
+      assert(await page.evaluate(() => { const c = [...document.querySelectorAll('.quiet > *')].map((e) => e.getBoundingClientRect()); const lines = [...document.querySelectorAll('.quiet > a')].map((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().height; }); return c.every((r) => r.left >= 0 && r.right <= innerWidth) && lines.every((h) => h < 30) && (() => { const b = document.querySelector('.quiet b'), keep = b.textContent; b.textContent = 'Player-4821'; const ok = b.scrollWidth <= b.clientWidth; b.textContent = keep; return ok; })(); }), 'menu links wrap, spill or squeeze the name');
       await tap('profile'); await shot('22-name'); await tap('close');
 
       // The Very Best: a full team at the end of round 1, then the trophy screen and into round 2.

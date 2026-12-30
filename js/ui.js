@@ -78,14 +78,14 @@ setInterval(() => {
 }, 6000);
 
 function menu() {
-  const me = account.user ? `<button data-act="profile">👤 ${who(account.name ?? 'Player')}</button>` : account.online ? '<button data-act="signIn">Sign in</button>' : '';
+  const me = account.user ? `<button data-act="profile">${who(account.name ?? 'Player')}</button>` : account.online ? '<button data-act="signIn">Sign in</button>' : '';
   const regionsWon = Object.keys(best.wins).length;
   const record = [best.badges && `Best ${best.badges}/13`, regionsWon && `${regionsWon}/9 regions`, best.vbest ? '★ The Very Best' : best.tvb && `Very Best ${best.tvb} wins`].filter(Boolean).join(' · ');
   view(`<div class="backdrop">${roomArt()}</div><header class="title"><img src="assets/trophy.svg" alt=""><h1>Gauntlet</h1>${record ? `<p>${record}</p>` : ''}</header>
     ${dock(`${!over() ? `<button class="go" data-act="resume">Continue · ${label()} · ${run.badges}/13</button>` : ''}
     <button class="${over() ? 'go' : ''}" data-act="modes">New game</button>
     <div class="row"><button data-act="board">Leaderboard</button><button data-act="settings">Settings</button></div>
-    <div class="row quiet"><a class="btn" href="../">← Arcade</a>${me}<button class="flag" data-suggest aria-label="Send a suggestion">${ARCADE_FLAG}</button></div>`)}`, 'menu');
+    <div class="row quiet"><a class="btn" href="../">← Arcade</a><a class="btn" href="https://cs-tcg.com/">← CS-TCG</a>${me}<button class="flag" data-suggest aria-label="Send a suggestion">${ARCADE_FLAG}</button></div>`)}`, 'menu');
 }
 
 function modes() {
