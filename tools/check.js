@@ -1,11 +1,14 @@
 // Rules check, no browser: node tools/check.js
 const fs = require('fs'), vm = require('vm'), path = require('path'), assert = require('assert');
 for (const f of ['data.js', 'engine.js', 'versus.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '../js', f), 'utf8'));
-vm.runInThisContext(`this.T = { newRun, draftPick, skipDraft, reroll, revive, battle, chooseEvolution, DATA, opponentTeam, statsAt, bestMove, REGION_LIST, leaderOf, advanceRound, legendaryRoll, simulate, rngFor, fightStats, vsState, pvp, flip, weekKey, cleanTeam, ITEMS, MEGAS, TROPHIES, levelOf, scoreOf, laterForms, bst }`);
+vm.runInThisContext(`this.T = { newRun, draftPick, skipDraft, reroll, revive, battle, chooseEvolution, DATA, opponentTeam, statsAt, bestMove, REGION_LIST, leaderOf, advanceRound, legendaryRoll, simulate, rngFor, fightStats, vsState, pvp, flip, weekKey, cleanTeam, ITEMS, MEGAS, TROPHIES, levelOf, scoreOf, laterForms, bst, typeEff }`);
 
 assert.deepStrictEqual(T.statsAt([45, 49, 49, 65, 65, 45], 10), [29, 14, 14, 18, 18, 14]);
 assert.strictEqual(T.bestMove(['electric'], ['ground']).eff, 0);
 assert.strictEqual(T.bestMove(['water'], ['fire', 'rock']).eff, 4);
+assert.strictEqual(T.typeEff('rock', ['fire', 'flying']), 4);
+assert.strictEqual(T.typeEff('ground', ['fire', 'flying']), 0);
+assert.strictEqual(T.typeEff('grass', ['grass', 'poison']), 0.25);
 
 const badges = [];
 let wins = 0, biggest = 0;

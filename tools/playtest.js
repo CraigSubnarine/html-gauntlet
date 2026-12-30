@@ -71,13 +71,19 @@ const { serve } = require('./server');
       await dragTouch(0, 2, '4b-drag');
       assert.strictEqual(await order(), '2,1,0', 'drag did not swap');
       assert(await page.evaluate(() => overlay.hidden && JSON.parse(localStorage['gauntlet-v1']).runs.classic.team[0].slot === 2), 'drag not saved');
+      await page.locator('.chartbtn').tap(); await page.waitForTimeout(400); await wide('type chart'); await shot('4d-types');
+      assert(await page.evaluate(() => chartType === 'rock' && document.querySelectorAll('.chart td').length === 324), 'chart opens on the leader type');
+      await page.locator('.pick [data-arg=fairy]').tap(); await page.waitForTimeout(200);
+      assert(await page.locator('.tinfo').innerText().then((t) => /steel/i.test(t) && /dragon/i.test(t)), 'fairy details');
+      await page.locator('.box').evaluate((e) => (e.scrollTop = 9999)); await shot('4e-types-grid'); await inView('.foot button'); await tap('close');
       await page.locator('.mon.drag').nth(2).tap(); await page.waitForTimeout(300); await shot('4c-team-details'); await tap('lead');
       assert.strictEqual(await order(), '0,2,1', 'move to front');
       await tap('fight');
       await page.waitForTimeout(600); await shot('5-intro');
       await page.waitForTimeout(2600); await shot('6-battle');
       for (let k = 0; k < 12; k++) { await page.waitForTimeout(350); await shot(`7-battle-${k}`); }
-      await tap('pause'); await shot('8-pause'); await tap('close');
+      await tap('pause'); await shot('8-pause'); await page.locator('#overlay [data-act=types]').click(); await page.locator('.pick [data-arg=water]').click();
+      assert(await page.evaluate(() => show.paused), 'the chart let the battle run on'); await page.locator('.foot button').click(); await page.locator('text=Paused').waitFor(); await tap('close');
       await tap('skipShow');
       // Play the rest of the run, skipping the shows.
       for (let step = 0; step < 150; step++) {

@@ -5,6 +5,7 @@ The Gauntlet from the old CS-TCG site, rebuilt for the Arcade. Pokémon, 13 batt
 - Run: any static server (`node -e "require('./tools/server').serve('.').then(s=>console.log(s.url))"`).
 - Check the rules: `node tools/check.js`. Play it headless: `node tools/playtest.js` (about 30 seconds; name a part, like `short`, to run just that one; NODE_PATH as in `../CLAUDE.md`).
 - Rebuild the data and leader art: `python tools/build-data.py`.
+- Type icons in `assets/types/`: duiker101/pokemon-type-svg-icons (MIT).
 - Replay hooks: score, seeded runs, 9 regions, a 9-round campaign, weekly boards, VS matches, a throne per region.
 - Database for VS and King of the Hill: `supabase/gauntlet.sql` (already applied to the Arcade project).
 - The browser test stands in a fake server for the signed-in screens; a real Google sign-in can't run headless.

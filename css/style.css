@@ -186,3 +186,20 @@ button.mode { justify-content: flex-start; text-align: left; gap: 12px; padding:
 .tabs > button { flex: none; color: var(--soft); border-radius: 99px; font-size: .9rem; }
 .tabs.two > button { flex: 1; }
 .tabs > [aria-selected=true] { background: var(--gold); color: #2a1600; border-bottom-color: #8a5a00; }
+
+/* ---- type chart ---- */
+.bar .chartbtn { font: italic 800 1.3rem Georgia, serif; }
+.bar .chartbtn { margin-left: auto; margin-right: 8px; } .bar h2 + .chartbtn { margin-right: 0; }
+.bar > span + span { margin: 0 auto; }
+.ticon { display: inline-block; width: 15px; height: 15px; vertical-align: middle; background: var(--c); mask: var(--i) center / contain no-repeat; -webkit-mask: var(--i) center / contain no-repeat; }
+.pick { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+.pick button { flex-direction: column; gap: 2px; padding: 4px 0; min-width: 0; min-height: 50px; font-size: .6rem; text-transform: capitalize; border-radius: 10px; background: color-mix(in srgb, var(--c) 45%, var(--panel)); }
+.pick .ticon { width: 20px; height: 20px; background: #fff; }
+.pick [aria-pressed=true] { outline: 3px solid var(--gold); }
+.tinfo h3 { font-size: .95rem; margin-top: 4px; } .tline { display: flex; align-items: baseline; gap: 8px; font-size: .8rem; margin-top: 3px; } .tline b { flex: 0 0 78px; color: var(--soft) !important; }
+.tline .types { justify-content: flex-start; } .tline .type { font-size: .64rem; }
+.chart { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: .66rem; font-weight: 800; text-align: center; }
+.chart td { border: 1px solid #3a3070; height: 17px; padding: 0; line-height: 1; } .chart th { padding: 1px 0; line-height: 1; }
+.chart .super { background: #2f8a4c; } .chart .weak { background: #8a3a2f; } .chart .none { background: #08060f; color: var(--soft); }
+.chart .on td { border-top-color: var(--gold); border-bottom-color: var(--gold); }
+.types-box .foot { position: sticky; bottom: 0; padding-top: 8px; background: linear-gradient(transparent, #0b0820 10px); } .foot button { width: 100%; }

@@ -114,7 +114,7 @@ async function board(region) {
 let picking = null;
 function orderScreen() {
   const p = picking;
-  view(`<h2>${p.title}</h2><p class="sub">${p.hint} Drag to swap places, tap for stats.</p>${teamGrid(p.team, 'front')}
+  view(`<div class="bar"><h2>${p.title}</h2>${infoButton}</div><p class="sub">${p.hint} Drag to swap places, tap for stats.</p>${teamGrid(p.team, 'front')}
     ${dock(`<p class="sub" id="note"></p><button class="go" data-act="lockIn">${p.go}</button><button data-act="orderBack">Back</button>`)}`, 'order');
 }
 const note = (text) => { const n = document.getElementById('note'); if (n) n.textContent = text; };

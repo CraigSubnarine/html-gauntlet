@@ -94,7 +94,8 @@ function regions() {
 }
 
 const label = () => (run.mode === 'tvb' ? `Round ${run.round}/9` : (run.mode === 'vs' ? 'VS · ' : '') + cap(run.region));
-const header = () => `<div class="bar"><span>${label()} · ${run.badges}/13</span><span>🎟 ${run.tokens}</span><button data-act="pause" aria-label="Pause">${PAUSE_ICON}</button></div>`;
+const infoButton = '<button data-act="types" aria-label="Type chart" class="chartbtn">i</button>';
+const header = () => `<div class="bar"><span>${label()} · ${run.badges}/13</span><span>🎟 ${run.tokens}</span>${infoButton}<button data-act="pause" aria-label="Pause">${PAUSE_ICON}</button></div>`;
 
 // A team, two to a row. Touching one shows its details. With `act` ('lead' or 'front') it can also be
 // dragged onto another to swap places, and the details offer a move to the front.
@@ -116,11 +117,33 @@ const tray = () => {
 // A choice: touching it shows the details, which hold the button that takes it.
 const card = (dex, act) => `<button class="card" data-act="offer" data-arg="${act}:${dex}" style="--c:${monColor(dex)}"><span class="pic">${spriteImg(dex)}</span><b>${DATA.dex[dex].n}</b><em>BST ${bst({ dex })}</em><span class="types">${chips(dex)}</span></button>`;
 
+// ---- the type chart ----
+const TYPES = Object.keys(DATA.chart);
+const typeIcon = (t) => `<i class="ticon" style="--i:url(../assets/types/${t}.svg);--c:${COLORS[t]}" role="img" aria-label="${t}"></i>`;
+const typeLine = (name, list) => (list.length ? `<p class="tline"><b>${name}</b><span class="types">${list.map(chip).join(' ')}</span></p>` : '');
+// What hits these types hard, and what barely touches them.
+const defends = (types) => {
+  const by = (m) => TYPES.filter((a) => typeEff(a, types) === m);
+  return typeLine('Weak to 4×', by(4)) + typeLine('Weak to 2×', by(2)) + typeLine('Resists ½', by(0.5)) + typeLine('Resists ¼', by(0.25)) + typeLine('No damage', by(0));
+};
+let chartType = 'normal', chartBack = 'close';
+function typeChart() {
+  const hits = (m) => TYPES.filter((d) => typeEff(chartType, [d]) === m);
+  const mark = { 0: ['0', 'none'], 0.5: ['½', 'weak'], 1: ['', ''], 2: ['2', 'super'] };
+  modal(`<h2>Type chart</h2><div class="pick">${TYPES.map((t) => `<button data-act="types" data-arg="${t}" aria-pressed="${t === chartType}" style="--c:${COLORS[t]}">${typeIcon(t)}<span>${t}</span></button>`).join('')}</div>
+    <div class="tinfo"><h3>${cap(chartType)} attacks</h3>${typeLine('Strong 2×', hits(2))}${typeLine('Weak ½', hits(0.5))}${typeLine('No effect', hits(0))}
+    <h3>${cap(chartType)} Pokémon</h3>${defends([chartType])}</div>
+    <p class="sub">Every type: the row attacks the column.</p>
+    <table class="chart"><tr><th></th>${TYPES.map((d) => `<th>${typeIcon(d)}</th>`).join('')}</tr>${TYPES.map((a) => `<tr class="${a === chartType ? 'on' : ''}"><th>${typeIcon(a)}</th>${TYPES.map((d) => { const [text, cls] = mark[typeEff(a, [d])]; return `<td class="${cls}">${text}</td>`; }).join('')}</tr>`).join('')}</table>
+    <div class="foot"><button class="go" data-act="${chartBack}">Back</button></div>`, 'types-box');
+}
+
 const STATS = ['HP', 'Attack', 'Defense', 'Sp. Atk', 'Sp. Def', 'Speed'];
 function details(m, buttons = '', level = 0) {
   const later = laterForms(m.dex), s = baseStats(m);
   modal(`<div class="who"><span class="pic">${spriteImg(monArt(m))}</span><div><h2>${monName(m)}</h2><span class="types">${monTypes(m).map(chip).join(' ')}</span><p>BST <b>${bst(m)}</b>${level ? ` · Lv${level}` : ''}</p></div></div>
     <dl>${STATS.map((n, k) => `<dt>${n}</dt><dd><b>${s[k]}</b><i><u style="width:${Math.min(100, s[k] / 1.8)}%;background:hsl(${Math.min(150, s[k])} 75% 55%)"></u></i></dd>`).join('')}</dl>
+    <div class="tinfo">${defends(monTypes(m))}</div>
     ${m.item ? `<p class="sub">${ITEMS[m.item].icon} ${ITEMS[m.item].n}: ${ITEMS[m.item].desc}</p>` : ''}
     <p class="sub">${m.mega ? 'Mega Evolved' : !later.length ? 'Fully evolved' : evolutionsOf(m.dex).length > 1 ? 'Can evolve. You choose which:' : 'Evolves into'}</p>
     ${later.length && !m.mega ? `<div class="later">${later.map((i) => `<div>${spriteImg(i)}<b>${DATA.dex[i].n}</b><small>BST ${bst({ dex: i })}</small><span class="types">${chips(i)}</span></div>`).join('')}</div>` : ''}
@@ -267,7 +290,7 @@ applyLift();
 let settingsBack = 'close';
 function pause() {
   setPaused(true);
-  modal(`<h2>Paused</h2><button class="go" data-act="close">Resume</button><button data-act="pauseSettings">Settings</button>
+  modal(`<h2>Paused</h2><button class="go" data-act="close">Resume</button><button data-act="types" data-arg="@pause">Type chart</button><button data-act="pauseSettings">Settings</button>
     <button data-act="menu">Main menu</button>${watching ? '' : '<button data-act="giveUp">Give up this run</button>'}`);
 }
 
@@ -282,6 +305,17 @@ const ACT = {
   modes,
   regions,
   resume(slot) { if (slot) { run = runs[slot]; save(); } route(); },
+  // A type picks it; '@name' says which panel Back returns to.
+  types(arg) {
+    if (TYPES.includes(arg)) chartType = arg;
+    else {
+      chartBack = arg ? arg.slice(1) : 'close';
+      if (run?.status === 'ready') chartType = leaderOf(run, run.badges).type || chartType;
+    }
+    const top_ = TYPES.includes(arg) ? overlay.querySelector('.box').scrollTop : 0;
+    typeChart();
+    overlay.querySelector('.box').scrollTop = top_;
+  },
   mon(i) {
     const { team, act, level } = shownTeam, m = team[i];
     details(m, act && +i ? `<button class="go" data-act="${act}" data-arg="${i}">Move to front</button>` : '', level || m.level);
@@ -337,7 +371,7 @@ const ACT = {
       <li><b>VS:</b> you and a friend get the same region and the same offers. Your teams fight at 2, 5 and 8 wins, and again if you both go 13–0.</li>
       <li><b>King of the Hill:</b> the first 13–0 in a region each week takes its throne. Win a region run after that and you can challenge the king.</li>
       <li>Boards and thrones reset every Friday.</li></ul>
-      <button class="go" data-act="close">Got it</button>`);
+      <button data-act="types" data-arg="@rules">Type chart</button><button class="go" data-act="close">Got it</button>`);
   },
 };
 

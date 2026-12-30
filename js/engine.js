@@ -269,11 +269,14 @@ function statsAt(base, level) {
   return base.map((b, k) => Math.floor((2 * b * level) / 100) + (k === 0 ? level + 10 : 5));
 }
 
+// How hard one attacking type hits these defending types.
+const typeEff = (a, def) => def.reduce((p, d) => p * (DATA.chart[a]?.[d] ?? 1), 1);
+
 // Best multiplier among the attacker's types, and which type that is.
 function bestMove(att, def) {
   let eff = -1, type = att[0];
   for (const a of att) {
-    const m = def.reduce((p, d) => p * (DATA.chart[a]?.[d] ?? 1), 1);
+    const m = typeEff(a, def);
     if (m > eff) { eff = m; type = a; }
   }
   return { eff, type };
