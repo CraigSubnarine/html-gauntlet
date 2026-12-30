@@ -147,7 +147,8 @@ const { serve } = require('./server');
       // ---- guest online screens, against the real backend ----
       await page.evaluate(() => menu());
       for (const [act, n, ready] of [['board', '18-board-guest', 'text=Nobody yet'], ['koth', '19-koth-guest', 'text=Nobody holds'], ['versus', '20-vs-guest', 'text=Sign in to play']]) {
-        if (act !== 'board') await tap('modes');
+        await tap(act === 'versus' ? 'modes' : 'board');
+        if (act === 'board') await page.evaluate(() => menu());
         await tap(act);
         await page.locator(`#screen >> ${ready}`).waitFor({ timeout: 15000 }).catch(() => {});
         await shot(n); await wide(n);
@@ -216,9 +217,10 @@ const { serve } = require('./server');
       await tap('fight'); await page.waitForTimeout(500); await skipAll();
       for (let k = 0; k < 8 && (await page.evaluate(() => run.status !== 'won')); k++) { await page.waitForTimeout(600); await skipAll(); }
       await page.locator('#rank >> text=#1 of 4').waitFor();
-      await fits('29-champion', '[data-act=again]');
+      await fits('29-champion', '[data-act=again]'); await inView('[data-act=menu]');
+      await tap('koth'); await page.locator('text=This throne is yours').waitFor(); await tap('resume'); await page.locator('[data-act=again]').waitFor();
       await page.evaluate(() => { fake.gauntlet_kings[0].user_id = 'pal'; menu(); });
-      await tap('modes'); await tap('koth'); await page.locator('[data-act=kothOrder]').waitFor(); await fits('30-koth', '[data-act=kothOrder]');
+      await tap('board'); await tap('koth'); await page.locator('[data-act=kothOrder]').waitFor(); await fits('30-koth', '[data-act=kothOrder]');
       await tap('kothOrder'); await fits('31-koth-order', '[data-act=lockIn]');
       await page.evaluate(() => { picking.team.push({ dex: 25, level: 62, hp: 100, fainted: false }); orderScreen(); });
       const last = await page.evaluate(() => picking.team.length - 1);
@@ -227,7 +229,7 @@ const { serve } = require('./server');
       await dragTouch(last, 0);
       await page.evaluate(() => { picking.team.pop(); orderScreen(); });
       await tap('lockIn'); await page.waitForTimeout(1500); await shot('32-koth-fight'); await skipAll();
-      await page.locator('[data-act=modes]').waitFor();
+      await page.locator('#screen [data-act=board]').waitFor();
       assert(await page.evaluate(() => runs.classic.kothUsed), 'clear not used up');
       await page.evaluate(() => menu());
       await tap('board'); await page.locator('.entry').first().waitFor(); await fits('33-board', '[data-act=menu]');

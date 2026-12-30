@@ -68,10 +68,9 @@ function modes() {
   const going = (r) => (done(r) ? '' : ' <em>In progress</em>');
   const mode = (act, dex, name, text) => `<button class="mode" data-act="${act}" style="--c:${monColor(dex)}">${spriteImg(dex)}<span><b>${name}</b><small>${text}</small></span></button>`;
   view(`<h2>Choose a mode</h2><div class="fill modes">
-    ${mode('regions', 6, 'Region run' + going(runs.classic), '13 battles: 8 gyms, the Elite Four and the Champion.')}
+    ${mode('regions', 6, 'Region run' + going(runs.classic), '8 gyms, the Elite Four and the Champion. Win all 13 to face the region’s king.')}
     ${mode('tvb', 150, 'The Very Best' + going(runs.tvb), '9 rounds of 13 against every region, with legendaries and items.')}
-    ${mode('versus', 448, 'VS a friend', 'Same region, same offers. Your teams fight along the way.')}
-    ${mode('koth', 149, 'King of the Hill', 'Clear a region, then beat this week’s king for the throne.')}</div>
+    ${mode('versus', 448, 'VS a friend', 'Same region, same offers. Your teams fight along the way.')}</div>
     ${dock('<div class="row"><button data-act="menu">Back</button><button data-act="rules">How to play</button></div>')}`, 'modes');
 }
 
@@ -178,7 +177,7 @@ function overScreen() {
     <div class="fill">${!won && run.badges > 8 ? `<div class="pieces"><span>${puzzle(run.badges - 8)}</span>Champion Badge: ${run.badges - 8} of 5 pieces</div>` : ''}<p class="sub" id="rank"></p>
     ${teamGrid(run.team, null, levelOf(run))}</div>
     ${dock(run.mode === 'vs' ? `<button class="go" data-act="match" data-arg="${run.match}">Back to the match</button><button data-act="menu">Main menu</button>`
-      : `<button class="go" data-act="again">Play again</button>
+      : `${won && run.mode === 'classic' && !run.kothUsed ? `<button class="go" data-act="koth" data-arg="${run.region}">👑 King of the Hill</button>` : ''}<button class="go" data-act="again">Play again</button>
     <div class="row">${run.mode === 'tvb' ? '<button data-act="board" data-arg="tvb">Leaderboard</button>' : '<button data-act="modes">New game</button>'}<button data-act="menu">Main menu</button></div>`)}`, 'over');
   if (run.mode !== 'vs') showRank(run);
 }
@@ -325,7 +324,7 @@ const ACT = {
       <li>Your team gains levels with every win and evolves after wins 3 and 6, then every win from 8.</li>
       <li><b>The Very Best:</b> 9 rounds of 13 against trainers from every region. Between rounds, take a trophy and keep a few Pokémon. Legendaries, held items and Mega Stones show up later.</li>
       <li><b>VS:</b> you and a friend get the same region and the same offers. Your teams fight at 2, 5 and 8 wins, and again if you both go 13–0.</li>
-      <li><b>King of the Hill:</b> the first 13–0 in a region each week takes its throne. Clear it yourself to challenge for it.</li>
+      <li><b>King of the Hill:</b> the first 13–0 in a region each week takes its throne. Win a region run after that and you can challenge the king.</li>
       <li>Boards and thrones reset every Friday.</li></ul>
       <button class="go" data-act="close">Got it</button>`);
   },

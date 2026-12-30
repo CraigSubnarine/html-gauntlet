@@ -77,7 +77,7 @@ async function board(region) {
   const frame = (body) => {
     view(`<h2>This week’s best</h2>${regionSelect('boardRegion', boardRegion, `<option value="tvb" ${tvb ? 'selected' : ''}>The Very Best</option>`)}
       <div class="fill list">${body}</div><p class="sub">Resets Friday.${account.user || !account.online ? '' : ' Sign in to get on it.'}</p>
-      ${dock(`<div class="row"><button data-act="menu">Back</button>${account.user || !account.online ? '' : '<button class="go" data-act="signIn">Sign in</button>'}</div>`)}`, 'board');
+      ${dock(`<div class="row"><button data-act="menu">Back</button>${tvb ? '' : `<button data-act="koth" data-arg="${boardRegion}">👑 King</button>`}${account.user || !account.online ? '' : '<button class="go" data-act="signIn">Sign in</button>'}</div>`)}`, 'board');
   };
   frame('<p class="sub">Loading…</p>');
   const mine = token;
@@ -227,11 +227,12 @@ async function openMatch(id, quiet) {
 }
 
 // ---- King of the Hill ----
-let kothRegion = null, throne = null;
+// Part of a region run: reached from a win, or from that region's leaderboard.
+let kothRegion = null, kothBack = 'board', throne = null;
 async function koth(region) {
   kothRegion = region || kothRegion || runs.classic?.region || 'kanto';
-  const frame = (body, action = '') => view(`<h2>King of the Hill</h2>${regionSelect('kothRegion', kothRegion)}<div class="fill">${body}</div>
-    ${dock(`${action}<p class="sub" id="note"></p><button data-act="modes">Back</button>`)}`, 'koth');
+  const frame = (body, action = '') => view(`<h2>King of ${cap(kothRegion)}</h2><div class="fill">${body}</div>
+    ${dock(`${action}<p class="sub" id="note"></p><button data-act="${kothBack}">Back</button>`)}`, 'koth');
   frame('<p class="sub">Loading…</p>');
   const mine = token, latest = runs.classic;
   const cleared = latest?.status === 'won' && latest.region === kothRegion;
@@ -273,7 +274,7 @@ Object.assign(ACT, {
   }),
   board(arg) { board(arg); },
   versus() { versus(); },
-  koth() { koth(); },
+  koth(region) { kothBack = page === 'over' ? 'resume' : 'board'; koth(region); },
   match(id) { openMatch(id); },
   challenge: once(async () => {
     const wanted = document.getElementById('foe').value.trim(), region = document.getElementById('vsRegion').value || pickOne(REGION_LIST, Math.random);
@@ -337,7 +338,6 @@ Object.assign(ACT, {
 
 document.addEventListener('change', (e) => {
   if (e.target.id === 'boardRegion') board(e.target.value);
-  if (e.target.id === 'kothRegion') koth(e.target.value);
 });
 // The other player moves whenever they like: look again every so often while a VS screen is up.
 setInterval(() => {
