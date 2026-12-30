@@ -5,6 +5,8 @@ const settings = { sound: true, speed: 1, ...stored.settings };
 // Slots: 'classic', 'tvb' and 'vs:<match>'. `run` is the one being played.
 const runs = stored.runs || (stored.run ? { classic: stored.run } : {});
 const slotOf = (r) => (r.mode === 'vs' ? 'vs:' + r.match : r.mode === 'tvb' ? 'tvb' : 'classic');
+// ponytail: runs saved before routes were capped at 16; delete once those are finished
+for (const r of Object.values(runs)) if (r.draft?.pool.length > MAX_OFFERS) r.draft.pool.length = MAX_OFFERS;
 let run = runs[stored.cur || 'classic'] || null;
 let best = stored.best || { score: 0, badges: 0, wins: {} };
 const save = () => {
@@ -19,7 +21,8 @@ const cap = (s) => s[0].toUpperCase() + s.slice(1);
 const chip = (t) => `<span class="type" style="--c:${COLORS[t]}">${t}</span>`;
 const chips = (dex) => DATA.dex[dex].t.map(chip).join(' ');
 const badgeBar = () => `<div class="badges" aria-label="${run.badges} of 13 wins">${Array.from({ length: 13 }, (_, i) => `<i class="${i < run.badges ? 'on' : ''}"></i>`).join('')}</div>`;
-const over = () => !run || run.status === 'won' || run.status === 'lost';
+const done = (r) => !r || r.status === 'won' || r.status === 'lost';
+const over = () => done(run);
 
 // Every button carries data-act; handlers live in ACT.
 // `page` names the screen showing, so late network answers don't draw over another one.
@@ -36,6 +39,8 @@ function view(html, id = '') {
 }
 document.addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-act]');
+  if (!b && ev.target === overlay && overlay.querySelector('.sheet')) return close(); // tapped outside the details
+  if (b?.closest('.sheet')) close();
   if (b && !b.disabled) ACT[b.dataset.act](b.dataset.arg);
 });
 
@@ -49,44 +54,72 @@ const dock = (html) => `<div class="dock">${html}</div>`;
 
 function menu() {
   const parade = [6, 25, 9, 3].map((i) => spriteImg(i)).join('');
-  const me = account.user ? `<button data-act="profile">👤 ${who(account.name ?? 'Player')}</button>` : account.online ? '<button data-act="signIn">Sign in with Google</button>' : '';
-  view(`${hero(undefined, 12, `<img class="trophy" src="assets/trophy.svg" alt=""><h1>Gauntlet</h1><div class="parade">${parade}</div>`, 'title')}
-    <div class="stats"><span><b>${best.badges}</b>best wins</span><span><b>${best.tvb || 0}</b>${best.vbest ? '★ Very Best' : 'best TVB'}</span><span><b>${Object.keys(best.wins).length}/9</b>regions</span></div>
+  const me = account.user ? `<button data-act="profile">👤 ${who(account.name ?? 'Player')}</button>` : account.online ? '<button data-act="signIn">Sign in</button>' : '';
+  const regionsWon = Object.keys(best.wins).length;
+  const record = [best.badges && `Best ${best.badges}/13`, regionsWon && `${regionsWon}/9 regions`, best.vbest ? '★ The Very Best' : best.tvb && `Very Best ${best.tvb} wins`].filter(Boolean).join(' · ');
+  view(`${hero(undefined, 12, `<img class="trophy" src="assets/trophy.svg" alt=""><h1>Gauntlet</h1>${record ? `<p>${record}</p>` : ''}<div class="parade">${parade}</div>`, 'title')}
     ${dock(`${!over() ? `<button class="go" data-act="resume">Continue · ${label()} · ${run.badges}/13</button>` : ''}
-    <div class="row"><button class="${over() ? 'go' : ''}" data-act="regions">New run</button><button data-act="tvb">The Very Best</button></div>
-    <div class="row"><button data-act="versus">VS</button><button data-act="koth">King of the Hill</button></div>
-    <div class="row"><button data-act="board">Leaderboard</button><button data-act="rules">How to play</button><button data-act="settings">Settings</button></div>
-    ${me ? `<div class="row">${me}</div>` : ''}
-    <div class="row"><a class="btn" href="../">Back to Arcade</a><button class="flag" data-suggest aria-label="Send a suggestion">${ARCADE_FLAG}</button></div>`)}`, 'menu');
+    <button class="${over() ? 'go' : ''}" data-act="modes">New game</button>
+    <div class="row"><button data-act="board">Leaderboard</button><button data-act="settings">Settings</button></div>
+    <div class="row quiet"><a class="btn" href="../">← Arcade</a>${me}<button class="flag" data-suggest aria-label="Send a suggestion">${ARCADE_FLAG}</button></div>`)}`, 'menu');
+}
+
+function modes() {
+  const going = (r) => (done(r) ? '' : ' <em>In progress</em>');
+  const mode = (act, dex, name, text) => `<button class="mode" data-act="${act}" style="--c:${monColor(dex)}">${spriteImg(dex)}<span><b>${name}</b><small>${text}</small></span></button>`;
+  view(`<h2>Choose a mode</h2><div class="fill modes">
+    ${mode('regions', 6, 'Region run' + going(runs.classic), '13 battles: 8 gyms, the Elite Four and the Champion.')}
+    ${mode('tvb', 150, 'The Very Best' + going(runs.tvb), '9 rounds of 13 against every region, with legendaries and items.')}
+    ${mode('versus', 448, 'VS a friend', 'Same region, same offers. Your teams fight along the way.')}
+    ${mode('koth', 149, 'King of the Hill', 'Clear a region, then beat this week’s king for the throne.')}</div>
+    ${dock('<div class="row"><button data-act="menu">Back</button><button data-act="rules">How to play</button></div>')}`, 'modes');
 }
 
 function regions() {
+  const c = done(runs.classic) ? null : runs.classic;
   view(`<h2>Pick a region</h2><div class="regions">${REGION_LIST.map((r) => `<button class="region" data-act="start" data-arg="${r}" style="--c:${monColor(DATA.starters[r][GEN[r] % 3])}"><b>${cap(r)}${best.wins[r] ? ' <span class="win">★</span>' : ''}</b><span>${DATA.starters[r].map((i) => spriteImg(i)).join('')}</span></button>`).join('')}</div>
-    ${dock(`<div class="row"><button data-act="menu">Back</button><button class="go" data-act="start" data-arg="">Surprise me</button></div>`)}`);
+    ${dock(`${c ? `<p class="sub">A new run replaces the one you have going.</p><button class="go" data-act="resume" data-arg="classic">Continue ${cap(c.region)} · ${c.badges}/13</button>` : ''}
+    <div class="row"><button data-act="modes">Back</button><button class="${c ? '' : 'go'}" data-act="start" data-arg="">Surprise me</button></div>`)}`, 'regions');
 }
 
 const label = () => (run.mode === 'tvb' ? `Round ${run.round}/9` : (run.mode === 'vs' ? 'VS · ' : '') + cap(run.region));
 const header = () => `<div class="bar"><span>${label()} · ${run.badges}/13</span><span>🎟 ${run.tokens}</span><button data-act="pause" aria-label="Pause">${PAUSE_ICON}</button></div>${badgeBar()}`;
 
-const itemTag = (m) => (m.item ? `${ITEMS[m.item].icon} ${ITEMS[m.item].n}` : '');
-// A team, two to a row. With `act`, touching one does that with its position.
-const teamGrid = (team, act, level) => `<div class="team">${team.map((m, i) => {
-  const n = monName(m), tag = act ? 'button' : 'div';
-  return `<${tag} class="mon ${m.fainted ? 'out' : ''}" style="--c:${monColor(m.dex)}" ${act ? `data-act="${act}" data-arg="${i}" aria-label="Make ${n} the lead"` : ''}>
-    <span class="pic">${spriteImg(monArt(m))}</span><span class="info"><b>${act ? i + 1 + '. ' : ''}${n}</b><small>${m.fainted ? 'Fainted' : 'Lv' + (level || m.level)} ${m.item ? `<i title="${itemTag(m)}">${ITEMS[m.item].icon}</i>` : ''}</small><span class="types">${monTypes(m).map(chip).join(' ')}</span></span></${tag}>`;
-}).join('')}</div>`;
+// A team, two to a row. Touching one shows its details. With `act` ('lead' or 'front') it can also be
+// dragged onto another to swap places, and the details offer a move to the front.
+let shownTeam = null;
+const teamGrid = (team, act, level) => {
+  shownTeam = { team, act, level };
+  return `<div class="team">${team.map((m, i) => `<button class="mon ${m.fainted ? 'out' : ''} ${act ? 'drag' : ''}" style="--c:${monColor(m.dex)}" data-act="mon" data-arg="${i}">
+    <span class="pic">${spriteImg(monArt(m))}</span><span class="info"><b>${act ? i + 1 + '. ' : ''}${monName(m)}</b><small>${m.fainted ? 'Fainted' : 'Lv' + (level || m.level)} · BST ${bst(m)}${m.item ? ' ' + ITEMS[m.item].icon : ''}</small><span class="types">${monTypes(m).map(chip).join(' ')}</span></span></button>`).join('')}</div>`;
+};
 
-const tray = () => `<div class="tray" aria-label="Your team">${Array.from({ length: 6 }, (_, i) => {
-  const m = run.team[i];
-  return m ? `<span class="${m.fainted ? 'out' : ''}" style="--c:${monColor(m.dex)}">${spriteImg(monArt(m))}</span>` : '<span></span>';
-}).join('')}</div>`;
+const tray = () => {
+  shownTeam = { team: run.team, level: levelOf(run) };
+  return `<div class="tray" aria-label="Your team">${Array.from({ length: 6 }, (_, i) => {
+    const m = run.team[i];
+    return m ? `<button class="${m.fainted ? 'out' : ''}" data-act="mon" data-arg="${i}" aria-label="${monName(m)}" style="--c:${monColor(m.dex)}">${spriteImg(monArt(m))}</button>` : '<span></span>';
+  }).join('')}</div>`;
+};
 
-const card = (dex, act) => `<button class="card" data-act="${act}" data-arg="${dex}" style="--c:${monColor(dex)}"><span class="pic">${spriteImg(dex)}</span><b>${DATA.dex[dex].n}</b><span class="types">${chips(dex)}</span></button>`;
+// A choice: touching it shows the details, which hold the button that takes it.
+const card = (dex, act) => `<button class="card" data-act="offer" data-arg="${act}:${dex}" style="--c:${monColor(dex)}"><span class="pic">${spriteImg(dex)}</span><b>${DATA.dex[dex].n}</b><em>BST ${bst({ dex })}</em><span class="types">${chips(dex)}</span></button>`;
+
+const STATS = ['HP', 'Attack', 'Defense', 'Sp. Atk', 'Sp. Def', 'Speed'];
+function details(m, buttons = '', level = 0) {
+  const later = laterForms(m.dex), s = baseStats(m);
+  modal(`<div class="who"><span class="pic">${spriteImg(monArt(m))}</span><div><h2>${monName(m)}</h2><span class="types">${monTypes(m).map(chip).join(' ')}</span><p>BST <b>${bst(m)}</b>${level ? ` · Lv${level}` : ''}</p></div></div>
+    <dl>${STATS.map((n, k) => `<dt>${n}</dt><dd><b>${s[k]}</b><i><u style="width:${Math.min(100, s[k] / 1.8)}%;background:hsl(${Math.min(150, s[k])} 75% 55%)"></u></i></dd>`).join('')}</dl>
+    ${m.item ? `<p class="sub">${ITEMS[m.item].icon} ${ITEMS[m.item].n}: ${ITEMS[m.item].desc}</p>` : ''}
+    <p class="sub">${m.mega ? 'Mega Evolved' : !later.length ? 'Fully evolved' : evolutionsOf(m.dex).length > 1 ? 'Can evolve. You choose which:' : 'Evolves into'}</p>
+    ${later.length && !m.mega ? `<div class="later">${later.map((i) => `<div>${spriteImg(i)}<b>${DATA.dex[i].n}</b><small>BST ${bst({ dex: i })}</small><span class="types">${chips(i)}</span></div>`).join('')}</div>` : ''}
+    <div class="row">${'<button data-act="close">Back</button>' + buttons}</div>`, 'sheet');
+}
 
 function draftScreen() {
   const d = run.draft, first = !run.team.length || (run.badges === 0 && run.team.length < 3);
   const legendary = run.mode === 'tvb' && run.round >= 2 && !d.legendary;
-  view(`${header()}${tray()}${hero(dominantType(d.pool)[0], 0, `<h2>${d.legendary ? 'Legendary roll' : d.route}</h2><p>${first ? `Pick ${run.team.length + 1} of 3` : 'Add one to your team'}</p>`, 'route')}
+  view(`${header()}${tray()}${hero(dominantType(d.pool)[0], 0, `<h2>${d.legendary ? 'Legendary roll' : d.route}</h2><p>${first ? `Pick ${run.team.length + 1} of 3` : 'Add one'}</p>`, 'route')}
     <div class="fill"><div class="grid${d.pool.length > 9 ? ' many' : ''}">${d.pool.map((i) => card(i, 'pick')).join('')}</div></div>
     ${dock(`${legendary ? `<button data-act="legendary" ${canLegendary(run) ? '' : 'disabled'}>Legendary roll (🎟 ${legendaryCost(run)})</button>` : ''}
     <div class="row"><button data-act="reroll" ${run.tokens && !d.legendary ? '' : 'disabled'}>New route (🎟 1)</button>${first ? '' : '<button data-act="skip">Skip</button>'}</div>`)}`);
@@ -98,7 +131,7 @@ function readyScreen() {
   const down = run.team.some((m) => m.fainted), none = run.team.every((m) => m.fainted);
   view(`${header()}
     ${teamGrid(run.team, 'lead', levelOf(run))}
-    <p class="sub">1 fights first. Tap a Pokémon to move it to the front.</p>
+    <p class="sub">1 fights first. Drag to swap places, tap for stats.</p>
     ${hero(leader.type, index, `<img class="face" src="assets/trainers/${leader.slug}.png" alt=""><div class="who"><h2>${leader.name}</h2><p>${leader.title}${leader.type ? ' · ' + cap(leader.type) : ''}${run.mode === 'tvb' ? ' · ' + cap(leader.region) : ''}</p>
       <span class="balls" aria-label="${theirs.length} Pokémon">${'<i></i>'.repeat(theirs.length)}</span></div><figure>${spriteImg(monArt(lead), 'lead')}<figcaption>Leads with ${DATA.dex[lead.dex].n}${lead.item ? ' ' + ITEMS[lead.item].icon : ''}</figcaption></figure>`, 'versus')}
     ${dock(`${down ? `<button data-act="revive" ${run.tokens ? '' : 'disabled'}>Revive the whole team (🎟 1)</button>` : ''}
@@ -126,7 +159,7 @@ function breakScreen(scroll = 0) {
   view(`<h2>Round ${run.round} cleared!</h2>
     <div class="fill"><p class="sub">1. Choose a trophy</p><div class="gifts">${b.trophies.map((t) => gift(TROPHIES[t], 'trophy', t, sel.trophy === t)).join('')}</div>
     <p class="sub">2. Keep ${min === max ? min : min + ' to ' + max} (you can recruit from the Champion) · ${sel.keep.length}/${max}</p>
-    <div class="grid">${b.pool.map((m, i) => `<button class="card${on(sel.keep.includes(i))}" data-act="keep" data-arg="${i}" aria-pressed="${sel.keep.includes(i)}" style="--c:${monColor(m.dex)}"><span class="pic">${spriteImg(monArt(m))}</span><b>${monName(m)}</b><small>${m.from === 'champion' ? 'Champion’s' : 'Yours'} ${m.item ? ITEMS[m.item].icon : ''}</small></button>`).join('')}</div>
+    <div class="grid">${b.pool.map((m, i) => `<button class="card${on(sel.keep.includes(i))}" data-act="peek" data-arg="${i}" aria-pressed="${sel.keep.includes(i)}" style="--c:${monColor(m.dex)}"><span class="pic">${spriteImg(monArt(m))}</span><b>${monName(m)}</b><em>BST ${bst(m)}</em><small>${m.from === 'champion' ? 'Champion’s' : 'Yours'} ${m.item ? ITEMS[m.item].icon : ''}</small></button>`).join('')}</div>
     ${bag ? `<p class="sub">3. Take one thing from the bag</p><div class="gifts">${b.items.map((t) => gift(itemInfo(t), 'item', t, sel.item === t)).join('')}</div>` : ''}
     ${bag && sel.item ? `<p class="sub">Give it to</p><div class="row wrap">${sel.keep.filter((i) => !sel.item.startsWith('mega:') || b.pool[i].dex === +sel.item.slice(5)).map((i) => `<button class="${on(sel.target === i)}" data-act="target" data-arg="${i}">${monName(b.pool[i])}</button>`).join('') || '<p class="sub">Keep that Pokémon to use the stone.</p>'}</div>` : ''}</div>
     ${dock(`<button class="go" data-act="nextRound" ${ready ? '' : 'disabled'}>Start round ${run.round + 1}</button>`)}`, 'break');
@@ -146,7 +179,7 @@ function overScreen() {
     ${teamGrid(run.team, null, levelOf(run))}</div>
     ${dock(run.mode === 'vs' ? `<button class="go" data-act="match" data-arg="${run.match}">Back to the match</button><button data-act="menu">Main menu</button>`
       : `<button class="go" data-act="again">Play again</button>
-    <div class="row">${run.mode === 'tvb' ? '<button data-act="board" data-arg="tvb">Leaderboard</button>' : '<button data-act="regions">Change region</button>'}<button data-act="menu">Main menu</button></div>`)}`, 'over');
+    <div class="row">${run.mode === 'tvb' ? '<button data-act="board" data-arg="tvb">Leaderboard</button>' : '<button data-act="modes">New game</button>'}<button data-act="menu">Main menu</button></div>`)}`, 'over');
   if (run.mode !== 'vs') showRank(run);
 }
 
@@ -200,8 +233,8 @@ async function watch(title, f, foe, then) {
 }
 
 // ---- overlays ----
-function modal(html) {
-  overlay.innerHTML = `<div class="box">${html}</div>`;
+function modal(html, cls = '') {
+  overlay.innerHTML = `<div class="box ${cls}">${html}</div>`;
   overlay.hidden = false;
 }
 function close() {
@@ -236,8 +269,21 @@ function startRun(region, opts) {
 
 const ACT = {
   menu() { show = null; watching = null; close(); menu(); },
+  modes,
   regions,
-  resume: route,
+  resume(slot) { if (slot) { run = runs[slot]; save(); } route(); },
+  mon(i) {
+    const { team, act, level } = shownTeam, m = team[i];
+    details(m, act && +i ? `<button class="go" data-act="${act}" data-arg="${i}">Move to front</button>` : '', level || m.level);
+  },
+  offer(arg) {
+    const [act, dex] = arg.split(':');
+    details({ dex: +dex }, `<button class="go" data-act="${act}" data-arg="${dex}">${act === 'pick' ? 'Add to team' : 'Evolve'}</button>`);
+  },
+  peek(i) {
+    const kept = sel.keep.includes(+i), full = sel.keep.length >= keepLimit([...run.trophies, sel.trophy]);
+    details(run.break.pool[i], `<button class="go" data-act="keep" data-arg="${i}" ${!kept && full ? 'disabled' : ''}>${kept ? 'Don’t keep' : full ? 'Team is full' : 'Keep'}</button>`);
+  },
   lead(i) { makeLead(run, +i); save(); route(); },
   start(region) { startRun(region || null, {}); },
   tvb() { if (runs.tvb && !['won', 'lost'].includes(runs.tvb.status)) { run = runs.tvb; save(); route(); } else startRun(null, { mode: 'tvb' }); },
@@ -257,7 +303,7 @@ const ACT = {
   reroll() { reroll(run); save(); route(); },
   skip() { skipDraft(run); save(); route(); },
   revive() { revive(run); save(); route(); },
-  evolve(i) { const from = run.pending[0].from; chooseEvolution(run, +i); record(); save(); view('<div id="stage" style="display:flex;flex-direction:column;flex:1"></div>'); playEvolution(document.getElementById('stage'), from, +i).then(route); },
+  evolve(i) { const from = run.pending[0].from; chooseEvolution(run, +i); record(); save(); view('<div id="stage" style="display:flex;flex-direction:column;flex:1"></div>'); playEvolution(document.getElementById('stage'), from, +i).then(((t) => () => t === token && route())(token)); },
   fight,
   skipShow() { if (show) show.skip = true; },
   speed() { settings.speed = settings.speed === 1 ? 2 : 1; save(); document.querySelector('[data-act=speed]').textContent = settings.speed + '×'; },
@@ -291,3 +337,53 @@ document.addEventListener('keydown', (e) => {
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden && show) pause(); });
 document.addEventListener('click', (e) => { if (e.target.closest('[data-suggest]')) account.openSuggest(); });
+
+// ---- dragging a Pokémon onto another swaps them ----
+let drag = null, dragged = false;
+const dropSpot = (e) => document.elementFromPoint(e.clientX, e.clientY)?.closest('.mon.drag');
+const endDrag = () => {
+  drag?.el.removeAttribute('data-held');
+  if (drag) drag.el.style.translate = '';
+  drag?.over?.classList.remove('over');
+  drag = null;
+};
+document.addEventListener('pointerdown', (e) => {
+  if (drag) return; // a second finger never takes over
+  dragged = false;
+  const el = e.button === 0 && e.target.closest('.mon.drag');
+  if (el) drag = { el, id: e.pointerId, x: e.clientX, y: e.clientY, over: null };
+});
+document.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== drag?.id) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!dragged && Math.hypot(dx, dy) < 8) return; // still a tap
+  dragged = true;
+  drag.el.dataset.held = '';
+  drag.el.style.translate = `${dx}px ${dy}px`;
+  const over = dropSpot(e);
+  if (over !== drag.over) { drag.over?.classList.remove('over'); over?.classList.add('over'); drag.over = over; }
+});
+document.addEventListener('pointerup', (e) => {
+  if (e.pointerId !== drag?.id) return;
+  const { el, over } = drag;
+  endDrag();
+  if (!dragged || !over || !el.isConnected) return;
+  const { team, act } = shownTeam, a = +el.dataset.arg, b = +over.dataset.arg;
+  [team[a], team[b]] = [team[b], team[a]];
+  ACT[act](0); // saves and redraws
+});
+document.addEventListener('pointercancel', (e) => { if (e.pointerId === drag?.id) endDrag(); });
+// Otherwise Chrome takes a quick drag for a scroll fling and swallows the next tap.
+document.addEventListener('touchmove', (e) => { if (drag && e.cancelable) e.preventDefault(); }, { passive: false });
+document.addEventListener('click', (e) => { if (dragged) { dragged = false; e.stopPropagation(); e.preventDefault(); } }, true);
+
+// ---- the phone's Back button: close what's open, then go to the menu, and only then leave ----
+const guard = () => { if (history.state !== 'in') history.pushState('in', ''); };
+document.addEventListener('click', guard);
+addEventListener('popstate', () => {
+  if (!overlay.hidden) close();
+  else if (page === 'fight') pause();
+  else if (page !== 'menu') ACT.menu();
+  else return history.back();
+  guard();
+});

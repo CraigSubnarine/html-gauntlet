@@ -32,7 +32,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #fff; }
 .hero .on img.trophy { width: 140px; height: 140px; border-radius: 28px; image-rendering: auto; box-shadow: 0 8px 20px #0008; }
 .parade { display: flex; align-items: flex-end; justify-content: center; gap: 6px; }
 .parade img { width: 70px; height: 70px; object-fit: contain; }
-.hero.route .on { min-height: 62px; padding: 6px; }
+.hero.route .on { flex-direction: row; justify-content: space-between; padding: 6px 12px; } .hero.route h2 { font-size: 1.1rem; }
 .hero.versus .on { flex-direction: row; align-items: flex-end; justify-content: space-between; gap: 8px; min-height: 160px; padding: 10px; }
 #screen > .hero.versus { flex: 1 1 0; min-height: 160px; max-height: 260px; display: flex; }
 .hero.versus .on { flex: 1; }
@@ -62,8 +62,8 @@ button.card { flex-direction: column; justify-content: flex-start; gap: 4px; pad
 .type { display: inline-block; font-size: .62rem; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; padding: 1px 5px; border-radius: 99px; color: #fff; background: var(--c); text-shadow: 0 1px 1px #0007; }
 
 .tray { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
-.tray span { aspect-ratio: 1; border-radius: 12px; border: 2px dashed var(--line); display: flex; align-items: center; justify-content: center; min-width: 0; }
-.tray span[style] { border-style: solid; border-color: var(--c); background: color-mix(in srgb, var(--c) 30%, var(--panel)); }
+.tray > * { min-height: 0; padding: 0; height: 46px; border-radius: 12px; border: 2px dashed var(--line); display: flex; align-items: center; justify-content: center; min-width: 0; }
+.tray button { border-style: solid; border-color: var(--c); background: color-mix(in srgb, var(--c) 30%, var(--panel)); }
 .tray img { max-width: 92%; max-height: 92%; object-fit: contain; image-rendering: pixelated; }
 .tray .out img { filter: grayscale(1); opacity: .5; }
 
@@ -139,8 +139,8 @@ button.card.on { border-color: var(--gold); }
 /* A long list of choices goes four across and short, so most of it shows at once. */
 .grid.many { grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .many button.card { padding: 3px 2px 5px; gap: 2px; font-size: .72rem; border-bottom-width: 3px; }
-.many .pic { height: 46px; } .many .pic img { min-height: 36px; }
-.many .type { font-size: .52rem; padding: 0 3px; letter-spacing: 0; } .many .types { gap: 2px; }
+.many .pic { height: 40px; } .many .pic img { min-height: 32px; }
+.many .type { font-size: .6rem; line-height: 1.3; padding: 0 4px; letter-spacing: 0; } .many .types { gap: 1px 2px; }
 
 /* ---- the Champion Badge puzzle ---- */
 .puzzle { display: block; width: 100%; height: 100%; overflow: visible; }
@@ -152,3 +152,28 @@ button.card.on { border-color: var(--gold); }
 .hero .on .crest { width: 104px; height: 104px; }
 .pieces { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 6px; color: var(--soft); font-size: .8rem; font-weight: 800; }
 .pieces span { width: 64px; height: 64px; flex: none; }
+
+/* ---- base stats, details, choosing a mode ---- */
+.card em { font-style: normal; font-size: .68rem; font-weight: 800; line-height: 1.1; color: var(--gold); }
+.sheet { background: var(--bg); border: 2px solid var(--line); border-radius: 20px; padding: 14px; }
+.sheet .who { display: flex; align-items: center; gap: 12px; } .sheet .who .pic { width: 104px; height: 96px; flex: none; }
+.sheet .who h2 { text-align: left; } .sheet .who .types { justify-content: flex-start; } .sheet .type { font-size: .7rem; } .sheet p b { color: var(--gold); }
+.sheet dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: .88rem; }
+.sheet dd { display: flex; align-items: center; gap: 8px; } .sheet dd b { width: 30px; text-align: right; }
+.sheet dd i { flex: 1; height: 9px; border-radius: 5px; background: #3a3070; overflow: hidden; } .sheet dd u { display: block; height: 100%; }
+.later { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 6px; }
+.later div { display: flex; flex-direction: column; align-items: center; gap: 1px; background: var(--panel); border-radius: 12px; padding: 5px 2px; font-size: .76rem; text-align: center; }
+.later img { height: 44px; max-width: 100%; object-fit: contain; image-rendering: pixelated; } .later small { color: var(--soft); } .later .type { font-size: .6rem; }
+.sheet > .row:last-child { position: sticky; bottom: -14px; padding: 6px 0 14px; margin-bottom: -14px; background: var(--bg); }
+.modes { display: flex; flex-direction: column; justify-content: center; gap: 10px; }
+button.mode { justify-content: flex-start; text-align: left; gap: 12px; padding: 8px 12px; min-height: 88px; border-left: 6px solid var(--c); background: linear-gradient(90deg, color-mix(in srgb, var(--c) 45%, var(--panel)), var(--panel) 75%); }
+.mode img { width: 68px; height: 68px; object-fit: contain; image-rendering: pixelated; flex: none; }
+.mode b { display: block; font-size: 1.1rem; } .mode small { font-weight: 600; color: var(--soft); font-size: .82rem; line-height: 1.3; display: block; }
+.mode em { font-style: normal; font-size: .68rem; background: var(--gold); color: #2a1600; border-radius: 99px; padding: 2px 7px; vertical-align: middle; }
+.quiet > button, .quiet > a.btn { background: none; border: 0; box-shadow: none; color: var(--soft); font-size: .9rem; min-width: 0; overflow: hidden; }
+.quiet b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mon.drag { touch-action: none; cursor: grab; }
+.mon[data-held] { position: relative; z-index: 9; pointer-events: none; opacity: .92; box-shadow: 0 10px 20px #000a; scale: 1.05; }
+.mon.over { outline: 3px solid var(--gold); }
+.mon .type { font-size: .56rem; padding: 1px 4px; letter-spacing: 0; }
+.sheet .row > .go { flex: 2; }

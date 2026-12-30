@@ -95,6 +95,7 @@ function bestPerFamily(list) {
   return [...best.values()];
 }
 
+const MAX_OFFERS = 16;
 function buildDraftPool(raw, badges, regionPool, starters, r, owned) {
   let pool = bestPerFamily(raw.filter((i) => draftStageOk(i, badges)));
   // Gyarados shows up as Magikarp early, nearly always.
@@ -119,8 +120,10 @@ function buildDraftPool(raw, badges, regionPool, starters, r, owned) {
       [dom, share] = dominantType(pool);
     }
   }
-  const out = [...new Set(pool)];
-  return (out.length ? out : bestPerFamily(raw)).sort((a, b) => a - b);
+  let out = [...new Set(pool)];
+  if (!out.length) out = bestPerFamily(raw);
+  if (out.length > MAX_OFFERS) out = shuffle(out, r).slice(0, MAX_OFFERS);
+  return out.sort((a, b) => a - b);
 }
 
 function ownedFamilies(team) {
@@ -390,6 +393,10 @@ function makeLead(run, i) {
   if (i > 0 && i < run.team.length) run.team.unshift(...run.team.splice(i, 1));
 }
 
+const baseStats = (m) => megaOf(m)?.s || D(m.dex).s;
+const bst = (m) => baseStats(m).reduce((a, b) => a + b);
+// Everything it can still become, next step first.
+const laterForms = (dex) => evolutionsOf(dex).flatMap((i) => [i, ...laterForms(i)]);
 const evolutionsOf = (dex) => D(dex).fam.filter((f) => D(f).from === dex && !D(f).ban);
 
 // VS: the team as it stands at 2, 5 and 8 wins fights the other player's. Everyone is revived for it.

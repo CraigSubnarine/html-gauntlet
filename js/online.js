@@ -110,7 +110,7 @@ async function board(region) {
 let picking = null;
 function orderScreen() {
   const p = picking;
-  view(`<h2>${p.title}</h2><p class="sub">${p.hint} Tap a Pokémon to move it to the front.</p>${teamGrid(p.team, 'front')}
+  view(`<h2>${p.title}</h2><p class="sub">${p.hint} Drag to swap places, tap for stats.</p>${teamGrid(p.team, 'front')}
     ${dock(`<p class="sub" id="note"></p><button class="go" data-act="lockIn">${p.go}</button><button data-act="orderBack">Back</button>`)}`, 'order');
 }
 const note = (text) => { const n = document.getElementById('note'); if (n) n.textContent = text; };
@@ -156,7 +156,7 @@ async function loadMatches() {
 
 const gate = (title, id) => {
   view(`<h2>${title}</h2><div class="fill"><p class="sub">${account.online ? 'Sign in to play other people. Your normal runs stay as they are.' : OFFLINE}</p></div>
-    ${dock(`${account.online ? '<button class="go" data-act="signIn">Sign in with Google</button>' : ''}<button data-act="menu">Back</button>`)}`, id);
+    ${dock(`${account.online ? '<button class="go" data-act="signIn">Sign in with Google</button>' : ''}<button data-act="modes">Back</button>`)}`, id);
 };
 
 function vsLine(m) {
@@ -183,7 +183,7 @@ async function versus(quiet) {
   if (!quiet) view('<h2>VS</h2><p class="sub">Loading…</p>', 'vs');
   const mine = token;
   let list;
-  try { list = await loadMatches(); } catch { if (!quiet && mine === token) view(`<h2>VS</h2><div class="fill"><p class="sub">${OFFLINE}</p></div>${dock('<button data-act="menu">Back</button>')}`, 'vs'); return; }
+  try { list = await loadMatches(); } catch { if (!quiet && mine === token) view(`<h2>VS</h2><div class="fill"><p class="sub">${OFFLINE}</p></div>${dock('<button data-act="modes">Back</button>')}`, 'vs'); return; }
   if (mine !== token) return;
   const row = (m) => {
     const s = m.state.status;
@@ -196,7 +196,7 @@ async function versus(quiet) {
   draw(`<h2>VS</h2><div class="row"><input id="foe" maxlength="20" placeholder="Friend’s name" aria-label="Friend’s player name" autocomplete="off">${regionSelect('vsRegion', '', '<option value="">Any region</option>')}</div>
     <button class="go" data-act="challenge">Challenge</button><p class="sub" id="note">You are ${who(account.name ?? 'Player')}.</p>
     <div class="fill list">${list.map(row).join('') || '<p class="sub">No matches yet.</p>'}</div>
-    ${dock('<button data-act="menu">Back</button>')}`, 'vs', quiet);
+    ${dock('<button data-act="modes">Back</button>')}`, 'vs', quiet);
 }
 
 let matchId = null, shown = null;
@@ -231,7 +231,7 @@ let kothRegion = null, throne = null;
 async function koth(region) {
   kothRegion = region || kothRegion || runs.classic?.region || 'kanto';
   const frame = (body, action = '') => view(`<h2>King of the Hill</h2>${regionSelect('kothRegion', kothRegion)}<div class="fill">${body}</div>
-    ${dock(`${action}<p class="sub" id="note"></p><button data-act="menu">Back</button>`)}`, 'koth');
+    ${dock(`${action}<p class="sub" id="note"></p><button data-act="modes">Back</button>`)}`, 'koth');
   frame('<p class="sub">Loading…</p>');
   const mine = token, latest = runs.classic;
   const cleared = latest?.status === 'won' && latest.region === kothRegion;

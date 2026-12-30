@@ -1,20 +1,22 @@
 // Rules check, no browser: node tools/check.js
 const fs = require('fs'), vm = require('vm'), path = require('path'), assert = require('assert');
 for (const f of ['data.js', 'engine.js', 'versus.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '../js', f), 'utf8'));
-vm.runInThisContext(`this.T = { newRun, draftPick, skipDraft, reroll, revive, battle, chooseEvolution, DATA, opponentTeam, statsAt, bestMove, REGION_LIST, leaderOf, advanceRound, legendaryRoll, simulate, rngFor, fightStats, vsState, pvp, flip, weekKey, cleanTeam, ITEMS, MEGAS, TROPHIES, levelOf, scoreOf }`);
+vm.runInThisContext(`this.T = { newRun, draftPick, skipDraft, reroll, revive, battle, chooseEvolution, DATA, opponentTeam, statsAt, bestMove, REGION_LIST, leaderOf, advanceRound, legendaryRoll, simulate, rngFor, fightStats, vsState, pvp, flip, weekKey, cleanTeam, ITEMS, MEGAS, TROPHIES, levelOf, scoreOf, laterForms, bst }`);
 
 assert.deepStrictEqual(T.statsAt([45, 49, 49, 65, 65, 45], 10), [29, 14, 14, 18, 18, 14]);
 assert.strictEqual(T.bestMove(['electric'], ['ground']).eff, 0);
 assert.strictEqual(T.bestMove(['water'], ['fire', 'rock']).eff, 4);
 
 const badges = [];
-let wins = 0;
+let wins = 0, biggest = 0;
 for (let n = 0; n < 600; n++) {
   const region = T.REGION_LIST[n % 9];
   const run = T.newRun(n, region);
   for (let step = 0; step < 200 && !['won', 'lost'].includes(run.status); step++) {
     if (run.status === 'draft') {
       assert(run.draft.pool.length, 'empty draft ' + region);
+      assert(run.draft.pool.length <= 16, 'more than 16 on a route');
+      biggest = Math.max(biggest, run.draft.pool.length);
       // naive bot: strongest base stats
       const total = (i) => T.DATA.dex[i].s.reduce((a, b) => a + b);
       assert(T.draftPick(run, [...run.draft.pool].sort((a, b) => total(b) - total(a))[0]));
@@ -30,6 +32,11 @@ for (let n = 0; n < 600; n++) {
   badges.push(run.badges);
   wins += run.status === 'won';
 }
+assert.strictEqual(biggest, 16, 'the cap was never needed');
+assert.strictEqual(T.laterForms(133).length, 8);
+assert.deepStrictEqual(T.laterForms(4), [5, 6]);
+assert.strictEqual(T.bst({ dex: 6 }), 534);
+assert.strictEqual(T.bst({ dex: 6, mega: true }), 634);
 badges.sort((a, b) => a - b);
 const a = T.newRun(5, 'kanto'), b = T.newRun(5, 'kanto');
 assert.deepStrictEqual(a, b, 'same seed, same run');
